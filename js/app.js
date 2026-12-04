@@ -698,11 +698,14 @@ function showReceipt(id) {
 }
 
 /* =========================================================
-   BOOKING — butuh server XAMPP (http://localhost/barberspes/)
+   BOOKING — lewat Supabase (js/booking-api.js) bila login aktif,
+   atau lewat api.php di XAMPP (http://localhost/barberspes/) bila belum
    Data booking & barber disimpan api.php di folder data/,
    terpisah dari data kasir (localStorage).
    ========================================================= */
-const SERVER = /^https?:$/.test(location.protocol);
+const SUPA = SpesBooking.enabled; // booking di Supabase (online) — bila tidak, lewat api.php di XAMPP
+const SERVER = SUPA || /^https?:$/.test(location.protocol);
+const CONN_HINT = SUPA ? 'Periksa koneksi internet perangkat ini' : 'Pastikan <b>Apache</b> di XAMPP masih menyala';
 const BK_STATUS = { baru: 'Baru', konfirmasi: 'Dikonfirmasi', selesai: 'Selesai', batal: 'Batal' };
 const BK_FILTERS = [['aktif', 'Aktif'], ['selesai', 'Selesai'], ['batal', 'Batal'], ['semua', 'Semua']];
 const bk = {
@@ -745,6 +748,7 @@ const API = 'api.php?r=';
 const ADMIN_HEADERS = { 'X-Spes-Admin': '1' };
 
 async function api(route, { method = 'GET', json, body, type } = {}) {
+  if (SUPA) return SpesBooking.call(route, { method, json, body, type });
   const opt = { method, cache: 'no-store', headers: { ...ADMIN_HEADERS } };
   if (json !== undefined) { opt.body = JSON.stringify(json); opt.headers['Content-Type'] = 'application/json'; }
   else if (body !== undefined) { opt.body = body; if (type) opt.headers['Content-Type'] = type; }
@@ -819,6 +823,10 @@ function renderBooking() {
     </div>`;
     return;
   }
+  if (bk.status === 'forbidden' && SUPA) {
+    el.innerHTML = `<div class="card notice"><h3>Tidak ada akses</h3><p>Akun kamu belum punya izin membuka data booking. Hubungi Super Admin.</p></div>`;
+    return;
+  }
   if (bk.status === 'forbidden') {
     el.innerHTML = `<div class="card notice">
       <h3>Booking hanya bisa dikelola di komputer kasir</h3>
@@ -829,7 +837,7 @@ function renderBooking() {
   }
   if (!bk.shop) {
     el.innerHTML = bk.status === 'down'
-      ? `<div class="card notice"><h3>Server tidak terhubung</h3><p>Pastikan <b>Apache</b> di XAMPP Control Panel sudah menyala (Start), lalu coba lagi.</p><button class="btn primary" data-action="bk-refresh">${ic('refresh')}Coba lagi</button></div>`
+      ? `<div class="card notice"><h3>Server tidak terhubung</h3><p>${CONN_HINT}, lalu coba lagi.</p><button class="btn primary" data-action="bk-refresh">${ic('refresh')}Coba lagi</button></div>`
       : `<div class="card"><p class="muted">Memuat data booking…</p></div>`;
     return;
   }
@@ -856,7 +864,7 @@ function renderBooking() {
 function renderConn() {
   const el = $('#bk-conn');
   if (el) el.innerHTML = bk.status === 'down'
-    ? `<div class="banner warn bk-banner"><span>Koneksi ke server terputus. Pastikan <b>Apache</b> di XAMPP masih menyala.</span><button class="btn sm" data-action="bk-refresh">${ic('refresh')}Coba lagi</button></div>` : '';
+    ? `<div class="banner warn bk-banner"><span>Koneksi ke server terputus. ${CONN_HINT}.</span><button class="btn sm" data-action="bk-refresh">${ic('refresh')}Coba lagi</button></div>` : '';
 }
 
 const bookingMatches = (b, f) => f === 'semua' || (f === 'aktif' ? b.status === 'baru' || b.status === 'konfirmasi' : b.status === f);
@@ -874,7 +882,7 @@ function renderBookingList(force) {
   seg.innerHTML = BK_FILTERS.map(([k, l]) => `<button data-action="bk-filter" data-f="${k}" class="${bk.filter === k ? 'on' : ''}" aria-pressed="${bk.filter === k}">${l}<small>${bk.bookings.filter((b) => bookingMatches(b, k)).length}</small></button>`).join('');
   const aktif = bk.filter === 'aktif';
   // aktif: urut jadwal terdekat (booking lama tanpa jam: urut waktu masuk)
-  const key = (b) => (b.date && b.hour != null ? `${b.date} ${String(b.hour).padStart(2, '0')}` : '') + '|' + b.createdAt;
+  const key = (b) => (b.date && bkTime(b) ? `${b.date} ${bkTime(b)}` : '') + '|' + b.createdAt;
   const items = bk.bookings.filter((b) => bookingMatches(b, bk.filter))
     .sort((a, b) => (aktif ? 1 : -1) * (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
   const shown = items.slice(0, 200);
@@ -884,24 +892,28 @@ function renderBookingList(force) {
   bk.fresh = null;
 }
 
-// jadwal booking: "Hari ini, 4 Des · 10.00–11.00"
+// jam booking "HH:MM" (data lama dari api.php: jam bulat b.hour, 1 jam)
+const bkTime = (b) => b.time || (b.hour != null ? String(b.hour).padStart(2, '0') + ':00' : '');
+const bkEnd = (b) => b.end || (b.hour != null ? String(+b.hour + 1).padStart(2, '0') + ':00' : '');
+const dotTime = (t) => String(t).replace(':', '.');
+
+// jadwal booking: "Hari ini, 4 Des · 09.45–10.30"
 function bookingSlot(b) {
-  if (!b.date || b.hour == null) return '';
-  const [y, m, d] = String(b.date).split('-').map(Number), h = +b.hour;
+  if (!b.date || !bkTime(b)) return '';
+  const [y, m, d] = String(b.date).split('-').map(Number);
   const day = new Date(y, m - 1, d), today = startOfDay(new Date());
   const diff = Math.round((day - today) / DAY);
   const rel = diff === 0 ? 'Hari ini' : diff === 1 ? 'Besok' : diff === -1 ? 'Kemarin' : day.toLocaleDateString('id-ID', { weekday: 'long' });
-  const p = (n) => String(n).padStart(2, '0');
-  return `${rel}, ${day.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} · ${p(h)}.00–${p(h + 1)}.00`;
+  return `${rel}, ${day.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} · ${dotTime(bkTime(b))}–${dotTime(bkEnd(b))}`;
 }
 
 // kotak jadwal di kiri kartu: jam besar + hari
 function bookingTile(b) {
-  if (!b.date || b.hour == null) return `<div class="bk-tile none"><b>—</b><span>Tanpa jam</span></div>`;
+  if (!b.date || !bkTime(b)) return `<div class="bk-tile none"><b>—</b><span>Tanpa jam</span></div>`;
   const [y, m, d] = String(b.date).split('-').map(Number);
   const day = new Date(y, m - 1, d), diff = Math.round((day - startOfDay(new Date())) / DAY);
   const rel = diff === 0 ? 'Hari ini' : diff === 1 ? 'Besok' : day.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
-  return `<div class="bk-tile${diff === 0 ? ' is-today' : ''}"><b>${String(b.hour).padStart(2, '0')}.00</b><span>${esc(rel)}</span></div>`;
+  return `<div class="bk-tile${diff === 0 ? ' is-today' : ''}"><b>${dotTime(bkTime(b))}</b><span>${esc(rel)}</span></div>`;
 }
 
 const BK_LABEL = { baru: 'Menunggu konfirmasi', konfirmasi: 'Dikonfirmasi', selesai: 'Selesai', batal: 'Dibatalkan' };
@@ -1143,6 +1155,7 @@ async function uploadBarberImages(files) {
 function flushBookingSaves() {
   if (!SERVER || bk.status === 'forbidden') return;
   const send = (route, data) => {
+    if (SUPA) { SpesBooking.call(route, { method: 'PUT', json: data }).catch(() => { /* halaman sudah ditutup: abaikan */ }); return; }
     try {
       fetch(API + route, { method: 'PUT', keepalive: true, headers: { ...ADMIN_HEADERS, 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
         .catch(() => { /* halaman sudah ditutup: abaikan */ });
@@ -1614,10 +1627,11 @@ function renderUserChip() {
 function barberSection() {
   const head = '<div class="card-h"><h3>Barber, Foto &amp; Harga</h3></div>';
   if (!SERVER) return `<div class="card">${head}<p class="muted">Butuh XAMPP: buka aplikasi lewat <b>http://localhost/barberspes/</b> untuk mengatur barber.</p></div>`;
+  if (bk.status === 'forbidden' && SUPA) return `<div class="card">${head}<p class="muted">Akun kamu belum punya izin mengatur barber.</p></div>`;
   if (bk.status === 'forbidden') return `<div class="card">${head}<p class="muted">Barber hanya bisa diatur di komputer kasir, lewat <b>http://localhost${esc(location.pathname.replace(/[^/]*$/, ''))}</b>.</p></div>`;
   if (!bk.shop) {
     return `<div class="card">${head}${bk.status === 'down'
-      ? `<p class="muted">Server tidak terhubung. Pastikan <b>Apache</b> di XAMPP menyala.</p><button class="btn sm" data-action="bk-refresh">${ic('refresh')}Coba lagi</button>`
+      ? `<p class="muted">Server tidak terhubung. ${CONN_HINT}.</p><button class="btn sm" data-action="bk-refresh">${ic('refresh')}Coba lagi</button>`
       : '<p class="muted">Memuat data barber…</p>'}</div>`;
   }
   return `<div class="card">

@@ -90,5 +90,5 @@ window.SpesAuth = (() => {
     if (error) throw error;
   }
 
-  return { configured, isLocal, ROLES, signIn, signOut, current, listStaff, saveStaff, removeStaff };
+  return { configured, isLocal, ROLES, client: sb, signIn, signOut, current, listStaff, saveStaff, removeStaff };
 })();

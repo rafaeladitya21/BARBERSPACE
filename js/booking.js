@@ -1,8 +1,8 @@
 'use strict';
 /* =========================================================
    Barber Spes — form booking untuk customer
-   Daftar barber diambil dari api.php (XAMPP),
-   booking dikirim ke api.php?r=public/bookings.
+   Data lewat Supabase (js/booking-api.js) bila login sudah diaktifkan,
+   atau lewat api.php di XAMPP bila belum.
    ========================================================= */
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
@@ -14,13 +14,17 @@
   const ME_KEY = 'spes_booking_me'; // nama & nomor terakhir, supaya customer tidak mengetik ulang
 
   const app = $('#bk-app');
-  const state = { info: null, step: 1, barberId: null, date: '', hour: null, sending: false, done: null, name: '', phone: '', errField: '' };
+  const state = { info: null, step: 1, barberId: null, date: '', time: null, sending: false, done: null, name: '', phone: '', errField: '' };
 
-  /* ---------- jadwal (1 customer = 1 jam per barber) ---------- */
+  /* ---------- jadwal (1 customer = 1 slot per barber; slot 45 menit, jam "HH:MM") ---------- */
   const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   const pad = (n) => String(n).padStart(2, '0');
-  const hourLabel = (h) => `${pad(h)}.00`;
+  const tl = (t) => String(t || '').replace(':', '.');                       // "09:45" -> "09.45"
+  const toMin = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
+  const addMin = (t, n) => { const m = toMin(t) + n; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); };
+  const step = () => (state.info && state.info.slots.step) || 45;
+  const range = (t, end) => `${tl(t)}–${tl(end || addMin(t, step()))}`;
   const ymd = (s) => { const [y, m, d] = String(s).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
   function dayLabel(s, short) {
     const sl = state.info && state.info.slots;
@@ -29,17 +33,13 @@
     if (short) return { top: rel || HARI[d.getUTCDay()].slice(0, 3), bottom: `${d.getUTCDate()} ${BLN[d.getUTCMonth()]}` };
     return `${rel ? rel + ', ' : HARI[d.getUTCDay()] + ', '}${d.getUTCDate()} ${BLN[d.getUTCMonth()]}`;
   }
-  const slotText = (date, hour) => `${dayLabel(date)} · ${hourLabel(hour)}–${hourLabel(hour + 1)}`;
-  function slotFree(barberId, date, hour) {
+  const slotText = (date, time, end) => `${dayLabel(date)} · ${range(time, end)}`;
+  function slotFree(barberId, date, time) {
     const sl = state.info.slots;
-    if (date === sl.today && hour <= sl.nowHour) return false; // sudah lewat / sedang berjalan
-    return !sl.taken.some((t) => t[0] === barberId && t[1] === date && t[2] === hour);
+    if (date === sl.today && time <= sl.now) return false; // sudah lewat / sedang berjalan
+    return !sl.taken.some((t) => t[0] === barberId && t[1] === date && t[2] === time);
   }
-  const freeCount = (barberId, date) => {
-    const sl = state.info.slots; let n = 0;
-    for (let h = sl.open; h < sl.close; h++) if (slotFree(barberId, date, h)) n++;
-    return n;
-  };
+  const freeCount = (barberId, date) => state.info.slots.times.filter((t) => slotFree(barberId, date, t)).length;
 
   $('#bk-year').textContent = new Date().getFullYear();
 
@@ -62,15 +62,31 @@
   const scrollToApp = () => app.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   /* ---------- ambil info toko & barber ---------- */
+  // { ok, status, data } — sama untuk Supabase maupun api.php
+  const SUPA = !!(window.SpesBooking && SpesBooking.enabled);
+  async function request(route, method = 'GET', json) {
+    if (SUPA) {
+      try { return { ok: true, status: 200, data: await SpesBooking.call(route, { method, json }) }; }
+      catch (e) { if (e.status === 0) throw e; return { ok: false, status: e.status, data: { error: e.message } }; }
+    }
+    const r = await fetch('api.php?r=' + route, json === undefined ? { cache: 'no-store' }
+      : { method, cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(json) });
+    return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+  }
+
   async function fetchInfo() {
-    const r = await fetch('api.php?r=public/info', { cache: 'no-store' });
+    const r = await request('public/info');
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    const info = await r.json();
+    const info = r.data || {};
     info.shop = info.shop || {};
     info.barbers = Array.isArray(info.barbers) ? info.barbers : [];
     const sl = info.slots || {};
     info.slots = {
-      open: +sl.open || 8, close: +sl.close || 23, today: sl.today || '', nowHour: +sl.nowHour || 0,
+      // server lama (api.php) mengirim jam bulat: open/close/nowHour -> diubah ke slot "HH:00"
+      step: +sl.step || (Array.isArray(sl.times) ? 45 : 60),
+      times: Array.isArray(sl.times) ? sl.times
+        : Array.from({ length: Math.max(0, (+sl.close || 21) - (+sl.open || 9)) }, (_, i) => pad((+sl.open || 9) + i) + ':00'),
+      today: sl.today || '', now: sl.now || (sl.nowHour != null ? pad(+sl.nowHour) + ':59' : '00:00'),
       days: Array.isArray(sl.days) ? sl.days : [], taken: Array.isArray(sl.taken) ? sl.taken : [],
     };
     state.info = info;
@@ -204,7 +220,7 @@
   function updateSched() {
     const b = currentBarber(), sl = state.info.slots;
     if (!b || !$('#bk-days')) return;
-    if (state.hour !== null && !slotFree(b.id, state.date, state.hour)) state.hour = null;
+    if (state.time !== null && !slotFree(b.id, state.date, state.time)) state.time = null;
     // hari terpilih sudah penuh (mis. sudah malam): pindah ke hari pertama yang masih ada slot
     if (!freeCount(b.id, state.date)) state.date = sl.days.find((d) => freeCount(b.id, d)) || state.date;
 
@@ -218,17 +234,17 @@
     }).join('');
 
     let hours = '';
-    for (let h = sl.open; h < sl.close; h++) {
-      const ok = slotFree(b.id, state.date, h), on = ok && h === state.hour;
-      hours += `<button type="button" class="bk-hour${on ? ' on' : ''}" data-hour="${h}" ${ok ? '' : 'disabled'} aria-pressed="${on}">${hourLabel(h)}</button>`;
+    for (const t of sl.times) {
+      const ok = slotFree(b.id, state.date, t), on = ok && t === state.time;
+      hours += `<button type="button" class="bk-hour${on ? ' on' : ''}" data-time="${t}" ${ok ? '' : 'disabled'} aria-pressed="${on}">${tl(t)}</button>`;
     }
     $('#bk-hours').innerHTML = `<div class="bk-hours" role="group" aria-label="Pilih jam">${hours}</div>
       <p class="bk-slot-hint">1 sesi = 1 jam. Jam yang pudar sudah dibooking atau sudah lewat.</p>`;
 
-    $('#bk-pick').innerHTML = state.hour !== null
-      ? `<div><small>Jadwal kamu</small><b>${esc(dayLabel(state.date))}</b><span>${hourLabel(state.hour)} – ${hourLabel(state.hour + 1)} · ${esc(b.name)}</span></div><strong>${rp(b.price)}</strong>`
+    $('#bk-pick').innerHTML = state.time !== null
+      ? `<div><small>Jadwal kamu</small><b>${esc(dayLabel(state.date))}</b><span>${range(state.time)} · ${esc(b.name)}</span></div><strong>${rp(b.price)}</strong>`
       : `<div><small>Jadwal kamu</small><b class="muted">Belum pilih jam</b><span>Ketuk salah satu jam di atas</span></div><strong>${rp(b.price)}</strong>`;
-    $('#bk-pick').classList.toggle('ready', state.hour !== null);
+    $('#bk-pick').classList.toggle('ready', state.time !== null);
   }
 
   function select(id) {
@@ -279,7 +295,7 @@
     if (state.sending) return;
     if (state.step !== 2) return next();
     const { name, phone } = state;
-    if (state.hour === null) {
+    if (state.time === null) {
       setErr('Pilih jam dulu ya.', 'slot');
       $('#bk-hours').scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
@@ -289,12 +305,8 @@
     setSending(true);
     let res, data = {};
     try {
-      res = await fetch('api.php?r=public/bookings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, phone, barberId: state.barberId, date: state.date, hour: state.hour }),
-      });
-      data = await res.json().catch(() => ({}));
+      res = await request('public/bookings', 'POST', { name, phone, barberId: state.barberId, date: state.date, time: state.time, hour: toMin(state.time) / 60 });
+      data = res.data || {};
     } catch (e) {
       setSending(false);
       return setErr('Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.');
@@ -306,7 +318,7 @@
       // jam baru saja diambil orang lain / sudah lewat: ambil jadwal terbaru
       if (res.status === 409) {
         try { await fetchInfo(); } catch (e) { /* tetap tampilkan pesan */ }
-        state.hour = null;
+        state.time = null;
         render();
         setErr(msg, 'slot');
         $('#bk-hours').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -331,8 +343,9 @@
 
   function renderDone() {
     const d = state.done, shop = state.info.shop, wa = waNumber(shop.phone);
-    const hasSlot = d.date && d.hour != null;
-    const jadwal = hasSlot ? slotText(d.date, +d.hour) : '';
+    if (!d.time && d.hour != null) d.time = pad(+d.hour) + ':00'; // balasan server lama (api.php)
+    const hasSlot = d.date && d.time;
+    const jadwal = hasSlot ? slotText(d.date, d.time, d.end) : '';
     const b = state.info.barbers.find((x) => x.id === state.barberId) || {};
     const text = `Halo ${shop.name || 'Barber Spes'}, saya ${d.name} sudah booking online.\nBarber: ${d.barberName}${jadwal ? '\nJadwal: ' + jadwal : ''}\nTerima kasih!`;
     const CAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M10 16h4"/><path d="M12 14v4"/></svg>';
@@ -353,7 +366,7 @@
           ${hasSlot ? `<div class="tk-cut" aria-hidden="true"></div>
           <div class="tk-when">
             <div><small>Tanggal</small><b>${esc(dayLabel(d.date))}</b></div>
-            <div><small>Jam</small><b>${hourLabel(+d.hour)} – ${hourLabel(+d.hour + 1)}</b></div>
+            <div><small>Jam</small><b>${range(d.time, d.end).replace('–', ' – ')}</b></div>
           </div>` : ''}
           <div class="tk-cut" aria-hidden="true"></div>
           <div class="tk-who">
@@ -374,15 +387,15 @@
   // file .ics: buka di HP -> langsung masuk Kalender (dengan pengingat 1 jam sebelumnya)
   function saveCalendar() {
     const d = state.done;
-    if (!d || !d.date || d.hour == null) return;
+    if (!d || !d.date || !d.time) return;
     const shop = (state.info.shop && state.info.shop.name) || 'Barber Spes';
     const t = (s) => String(s).replace(/[\,;]/g, '\$&').replace(/\n/g, '\n');
-    const day = String(d.date).replace(/-/g, ''), h = +d.hour;
+    const day = String(d.date).replace(/-/g, ''), start = d.time.replace(':', ''), end = (d.end || addMin(d.time, step())).replace(':', '');
     const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     const ics = [
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Barber Spes//Booking//ID', 'CALSCALE:GREGORIAN',
-      'BEGIN:VEVENT', `UID:${day}${pad(h)}-${Date.now()}@barberspes`, `DTSTAMP:${now}`,
-      `DTSTART:${day}T${pad(h)}0000`, `DTEND:${day}T${pad(h + 1)}0000`,
+      'BEGIN:VEVENT', `UID:${day}${start}-${Date.now()}@barberspes`, `DTSTAMP:${now}`,
+      `DTSTART:${day}T${start}00`, `DTEND:${day}T${end}00`,
       `SUMMARY:${t('Potong rambut di ' + shop)}`, `DESCRIPTION:${t('Barber: ' + d.barberName + '\nNama: ' + d.name)}`, `LOCATION:${t(shop)}`,
       'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${t('1 jam lagi potong rambut di ' + shop)}`, 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR',
@@ -401,12 +414,12 @@
     if (card) return select(card.dataset.id);
     const day = e.target.closest('.bk-day');
     if (day && !day.disabled) {
-      if (day.dataset.day !== state.date) { state.date = day.dataset.day; state.hour = null; }
+      if (day.dataset.day !== state.date) { state.date = day.dataset.day; state.time = null; }
       return updateSched();
     }
     const hr = e.target.closest('.bk-hour');
     if (hr && !hr.disabled) {
-      state.hour = +hr.dataset.hour;
+      state.time = hr.dataset.time;
       updateSched();
       if (state.errField === 'slot') setErr('');
       return;
@@ -414,7 +427,7 @@
     const act = e.target.closest('[data-act]');
     if (!act) return;
     if (act.dataset.act === 'retry') start();
-    else if (act.dataset.act === 'again') { state.done = null; state.step = 1; state.barberId = null; state.hour = null; start().then(scrollToApp); }
+    else if (act.dataset.act === 'again') { state.done = null; state.step = 1; state.barberId = null; state.time = null; start().then(scrollToApp); }
     else if (act.dataset.act === 'back') { state.step = 1; render(); scrollToApp(); }
     else if (act.dataset.act === 'ics') saveCalendar();
   });
@@ -528,7 +541,7 @@
   });
 
   /* ---------- mulai ---------- */
-  if (!/^https?:$/.test(location.protocol)) {
+  if (!SUPA && !/^https?:$/.test(location.protocol)) {
     message('Buka lewat XAMPP', 'Halaman booking membutuhkan server. Nyalakan <b>Apache</b> di XAMPP Control Panel, lalu buka <b>http://localhost/barberspes/booking.html</b>.');
     return;
   }
