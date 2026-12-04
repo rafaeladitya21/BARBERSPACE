@@ -863,7 +863,7 @@ function renderBooking() {
     </div>
     <div class="bk-admin">
       <div class="card">
-        <div class="card-h"><h3>Daftar Booking</h3><span class="muted small bk-hint">Urut dari yang paling lama menunggu</span></div>
+        <div class="card-h"><h3>Daftar Booking</h3><span class="muted small bk-hint">Belum dikonfirmasi & paling lama menunggu di atas, lalu jadwal terdekat</span></div>
         <div id="bk-list" class="bk-items"></div>
       </div>
       <div class="bk-side">
@@ -960,10 +960,19 @@ function renderBookingList(force) {
   bk.listSig = sig;
   seg.innerHTML = BK_FILTERS.map(([k, l]) => `<button data-action="bk-filter" data-f="${k}" class="${bk.filter === k ? 'on' : ''}" aria-pressed="${bk.filter === k}">${l}<small>${bk.bookings.filter((b) => bookingMatches(b, k)).length}</small></button>`).join('');
   const aktif = bk.filter === 'aktif';
-  // aktif: urut jadwal terdekat (booking lama tanpa jam: urut waktu masuk)
-  const key = (b) => (b.date && bkTime(b) ? `${b.date} ${bkTime(b)}` : '') + '|' + b.createdAt;
+  // aktif: belum dikonfirmasi di atas (paling lama menunggu dulu), lalu yang dikonfirmasi (jadwal terdekat dulu)
+  // tab lain: terbaru di atas
+  const slotKey = (b) => (b.date && bkTime(b) ? `${b.date} ${bkTime(b)}` : '9999') + '|' + b.createdAt;
+  const cmp = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+  const byActive = (a, b) => {
+    const wa = a.status === 'baru', wb = b.status === 'baru';
+    if (wa !== wb) return wa ? -1 : 1;
+    return wa ? cmp(String(a.createdAt), String(b.createdAt)) : cmp(slotKey(a), slotKey(b));
+  };
   const items = bk.bookings.filter((b) => bookingMatches(b, bk.filter))
-    .sort((a, b) => (aktif ? 1 : -1) * (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+    .sort(aktif ? byActive : (a, b) => cmp(slotKey(b), slotKey(a)));
+  const hint = $('.bk-hint');
+  if (hint) hint.textContent = aktif ? 'Belum dikonfirmasi & paling lama menunggu di atas, lalu jadwal terdekat' : 'Jadwal terbaru di atas';
   const shown = items.slice(0, 200);
   list.innerHTML = shown.length
     ? shown.map(bookingItem).join('') + (items.length > shown.length ? `<p class="muted small">Menampilkan 200 dari ${items.length} booking.</p>` : '')
