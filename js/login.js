@@ -7,7 +7,7 @@
   const showMsg = (html) => { msg.innerHTML = html; msg.hidden = !html; };
   const showNote = (t) => { note.textContent = t; note.hidden = !t; };
 
-  $('#lg-year').textContent = new Date().getFullYear();
+  document.querySelectorAll('.lg-year').forEach((el) => { el.textContent = new Date().getFullYear(); });
   startSlides(); // tidak ditunggu: login tetap bisa dipakai selama foto dimuat
 
   // pesan dari app.html saat akses ditolak

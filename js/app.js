@@ -775,9 +775,11 @@ function loadBookingState(full) {
       bk.lan = Array.isArray(d.lan) ? d.lan : [];
       if (bk.known) {
         const fresh = list.filter((b) => !bk.known.has(b.id) && b.status === 'baru');
-        if (fresh.length) toast(fresh.length === 1 ? `Booking baru: ${fresh[0].name} · ${fresh[0].barberName}` : `${fresh.length} booking baru masuk`);
+        if (fresh.length) SpesNotify.alertNew(fresh); // bunyi + notifikasi
+        if (fresh.length) showBookingPopup(fresh);
         bk.fresh = new Set(fresh.map((b) => b.id)); // dianimasikan sekali saat muncul
       }
+      const firstLoad = !bk.known;
       bk.known = new Set(list.map((b) => b.id));
       bk.bookings = list;
       const first = !bk.shop;
@@ -788,6 +790,8 @@ function loadBookingState(full) {
         if (!bk.shopDirty) bk.shop = d.shop || {};
       }
       bk.status = 'ok';
+      // baru membuka aplikasi & ada booking yang belum dikonfirmasi: ingatkan sekali
+      if (firstLoad) { const waiting = list.filter((b) => b.status === 'baru'); if (waiting.length) showWaitingPopup(waiting.length); }
       // nama barbershop di form booking mengikuti nama di Pengaturan
       if (first && db.settings.shopName && bk.shop.name !== db.settings.shopName) { bk.shop.name = db.settings.shopName; saveShop(); }
       // simpanan yang tadi gagal (server mati) dikirim ulang
@@ -855,10 +859,78 @@ function renderBooking() {
         <div class="card-h"><h3>Daftar Booking</h3><span class="muted small bk-hint">Urut dari yang paling lama menunggu</span></div>
         <div id="bk-list" class="bk-items"></div>
       </div>
-      <div class="card" id="bk-shop">${shopEditor()}</div>
+      <div class="bk-side">
+        <div class="card" id="bk-shop">${shopEditor()}</div>
+        <div class="card" id="bk-notif">${notifCard()}</div>
+      </div>
     </div>`;
   renderConn();
   renderBookingList(true);
+  refreshNotifCard();
+}
+
+/* ---------- pop-up booking baru (muncul di menu mana pun) ---------- */
+function popupHost() {
+  let el = $('#bk-pops');
+  if (!el) { el = document.createElement('div'); el.id = 'bk-pops'; el.className = 'bk-pops'; document.body.append(el); }
+  return el;
+}
+function addPopup(html, key) {
+  const host = popupHost();
+  if (key) host.querySelector(`[data-key="${key}"]`)?.remove();
+  const box = document.createElement('div');
+  box.className = 'bk-pop';
+  box.setAttribute('role', 'alertdialog');
+  if (key) box.dataset.key = key;
+  box.innerHTML = html;
+  host.prepend(box);
+  [...host.children].slice(3).forEach((x) => x.remove()); // maks. 3 pop-up
+}
+function showBookingPopup(list) {
+  if (!canView('booking')) return;
+  const b = list[0], more = list.length - 1, wa = bookingWaLink(b), id = esc(b.id);
+  const confirm = wa
+    ? `<a class="btn primary sm" href="${wa}" target="_blank" rel="noopener" data-action="bp-confirm" data-id="${id}">${ic('chat')}Konfirmasi via WA</a>`
+    : `<button class="btn primary sm" data-action="bp-confirm" data-id="${id}">${ic('check')}Konfirmasi</button>`;
+  addPopup(`
+    <div class="bp-head"><span class="bp-bell">${ic('bell-ring')}</span>
+      <div><b>Booking baru!</b><small>${esc(b.code || '')} · baru saja</small></div>
+      <button class="bp-x" data-action="bp-close" aria-label="Tutup">${ic('x')}</button></div>
+    <div class="bp-body">${bookingTile(b)}
+      <div class="bp-info"><b>${esc(b.name)}</b><span>${esc(b.barberName)} · ${rp(b.price)}</span><span>${esc(bookingSlot(b))}</span>${b.phone ? `<span class="muted">${esc(fmtPhone(b.phone))}</span>` : ''}</div></div>
+    <div class="bp-acts">${confirm}<button class="btn sm" data-action="bp-view">Lihat booking</button></div>
+    ${more > 0 ? `<p class="bp-more">+${more} booking baru lainnya</p>` : ''}`, 'b-' + b.id);
+}
+function showWaitingPopup(n) {
+  if (!canView('booking')) return;
+  addPopup(`
+    <div class="bp-head"><span class="bp-bell">${ic('calendar')}</span>
+      <div><b>${n} booking menunggu konfirmasi</b><small>Customer menunggu balasan dari kamu</small></div>
+      <button class="bp-x" data-action="bp-close" aria-label="Tutup">${ic('x')}</button></div>
+    <div class="bp-acts"><button class="btn primary sm" data-action="bp-view">Lihat booking</button></div>`, 'waiting');
+}
+const closePopup = (el) => { const p = el.closest('.bk-pop'); if (p) { p.classList.add('out'); setTimeout(() => p.remove(), 200); } };
+
+/* ---------- notifikasi booking (js/notify.js) ---------- */
+const notifUI = { state: '', busy: false };
+function notifCard() {
+  const st = notifUI.state;
+  const push = !SUPA ? '<p class="muted small">Notifikasi HP butuh login online (Supabase) aktif.</p>'
+    : st === 'on' ? `<p class="nf-state on">${ic('bell-ring')}<span><b>Aktif di perangkat ini</b><small>Booking baru muncul sebagai notifikasi, walau aplikasi ditutup.</small></span></p>
+        <div class="row"><button class="btn sm" data-action="notif-test">${ic('bell')}Tes bunyi &amp; notifikasi</button><button class="btn sm ghost" data-action="notif-off" ${notifUI.busy ? 'disabled' : ''}>Matikan</button></div>`
+    : st === 'denied' ? `<p class="nf-state">${ic('bell-off')}<span><b>Diblokir oleh browser</b><small>Izinkan notifikasi lewat ikon gembok di address bar, lalu muat ulang halaman.</small></span></p>`
+    : st === 'ios-install' ? `<p class="nf-state">${ic('smartphone')}<span><b>Di iPhone/iPad</b><small>Ketuk <b>Share</b> → <b>Add to Home Screen</b>, buka aplikasi dari ikon itu, lalu aktifkan notifikasi di sini.</small></span></p>`
+    : st === 'unsupported' ? '<p class="muted small">Browser ini belum mendukung notifikasi HP. Gunakan Chrome terbaru.</p>'
+    : st === 'off' ? `<p class="nf-state">${ic('bell-off')}<span><b>Belum aktif di perangkat ini</b><small>Aktifkan supaya booking baru muncul di layar HP/laptop, walau aplikasi ditutup.</small></span></p>
+        <button class="btn primary sm" data-action="notif-on" ${notifUI.busy ? 'disabled' : ''}>${ic('bell')}${notifUI.busy ? 'Mengaktifkan…' : 'Aktifkan notifikasi'}</button>`
+    : '<p class="muted small">Memeriksa…</p>';
+  return `<h3>Notifikasi Booking</h3>${push}
+    <label class="sw-wrap"><input type="checkbox" class="switch" data-notif-sound ${SpesNotify.soundOn() ? 'checked' : ''}><span>Bunyi saat booking baru masuk<small>Berbunyi selama aplikasi ini terbuka.</small></span></label>`;
+}
+async function refreshNotifCard() {
+  notifUI.state = SUPA ? await SpesNotify.pushState() : '';
+  const el = $('#bk-notif');
+  if (el) el.innerHTML = notifCard();
 }
 
 function renderConn() {
@@ -918,13 +990,20 @@ function bookingTile(b) {
 
 const BK_LABEL = { baru: 'Menunggu konfirmasi', konfirmasi: 'Dikonfirmasi', selesai: 'Selesai', batal: 'Dibatalkan' };
 
-function bookingItem(b) {
-  const id = esc(b.id), wa = waNumber(b.phone), aktif = b.status === 'baru' || b.status === 'konfirmasi';
+// link WhatsApp konfirmasi ke customer (dipakai daftar booking & pop-up)
+function bookingWaLink(b) {
+  const wa = waNumber(b.phone);
+  if (!wa) return '';
   const shop = (bk.shop && bk.shop.name) || db.settings.shopName || 'Barber Spes';
   const slot = bookingSlot(b);
   const msg = `Halo ${b.name}, terima kasih sudah booking di ${shop}.\nBarber: ${b.barberName} (${rp(b.price)})\n`
     + (slot ? `Jadwal: ${slot}\nBooking kamu sudah kami konfirmasi, ditunggu ya!` : 'Kapan kamu mau datang? Kami cek jadwalnya ya.');
-  const waLink = wa ? `https://wa.me/${wa}?text=${encodeURIComponent(msg)}` : '';
+  return `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
+}
+
+function bookingItem(b) {
+  const id = esc(b.id), wa = waNumber(b.phone), aktif = b.status === 'baru' || b.status === 'konfirmasi';
+  const waLink = bookingWaLink(b);
 
   // tombol utama = langkah berikutnya; sisanya ikon kecil
   let main = '', side = '';
@@ -1732,6 +1811,30 @@ function seedDemo() {
    ========================================================= */
 const actions = {
   'close-modal': closeModal,
+  'bp-close': (b) => closePopup(b),
+  'bp-view': (b) => { closePopup(b); bk.filter = 'aktif'; go('booking'); },
+  'bp-confirm': (b) => {
+    const x = bk.bookings.find((y) => y.id === b.dataset.id);
+    if (x && x.status === 'baru') setBookingStatus(x.id, 'konfirmasi', b.tagName === 'A'); // via WA: link tetap terbuka
+    closePopup(b);
+  },
+  'notif-on': async () => {
+    notifUI.busy = true; refreshNotifCard();
+    try { await SpesNotify.enablePush(); toast('Notifikasi aktif di perangkat ini.'); }
+    catch (e) { toast(e.message, 'err'); }
+    notifUI.busy = false; refreshNotifCard();
+  },
+  'notif-off': async () => {
+    notifUI.busy = true; refreshNotifCard();
+    try { await SpesNotify.disablePush(); toast('Notifikasi dimatikan di perangkat ini.'); } catch (e) { toast(e.message, 'err'); }
+    notifUI.busy = false; refreshNotifCard();
+  },
+  'notif-test': () => {
+    SpesNotify.ting();
+    navigator.serviceWorker?.getRegistration().then((r) => r && r.showNotification('Tes notifikasi · Barber Spes', {
+      body: 'Notifikasi booking baru akan tampil seperti ini.', tag: 'tes', icon: 'assets/icons/icon-192.png', data: { url: 'app.html#booking' },
+    }));
+  },
   logout: async () => {
     if (await ask({ title: 'Keluar dari akun?', message: 'Data kasir tetap tersimpan di browser ini.', ok: 'Keluar' })) SpesAuth.signOut();
   },
@@ -2254,6 +2357,9 @@ const renderCustKeepFocus = () => keepFocus('c-q', renderCustomers);
 
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#modal').classList.contains('open')) closeModal(); });
+document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-notif-sound]')) { SpesNotify.setSound(e.target.checked); if (e.target.checked) SpesNotify.ting(); }
+});
 document.addEventListener('change', async (e) => {
   const sel = e.target.closest('[data-staff-role]');
   if (!sel || !roleInfo().manageUsers) return;
@@ -2291,6 +2397,8 @@ function startApp() {
 renderToday();
 setInterval(renderToday, 30000);
 go(location.hash.slice(1) || roleInfo().views[0]);
+// booking baru langsung terdeteksi (Supabase Realtime) + daftar perangkat push
+if (SUPA && canView('booking')) SpesNotify.init(() => loadBookingState(false));
 if (SERVER) {
   // cek booking baru tiap 20 detik (badge merah-putih di menu Booking + notifikasi)
   loadBookingState(true);

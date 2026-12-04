@@ -38,6 +38,7 @@ body.login-page { margin: 0; min-height: 100vh; min-height: 100dvh; display: gri
 .lg-card-body h2 { margin: 0; font-size: 1.9rem; font-weight: 800; letter-spacing: -.03em; }
 .lg-msg { padding: 12px 14px; border: 1.5px solid var(--ink); border-left-width: 6px; border-radius: 10px; font-size: .88rem; line-height: 1.5; }
 .lg-note { margin: -8px 0 0; color: var(--gray-2); font-size: .82rem; line-height: 1.5; text-align: center; }
+.lg-mtitle, .lg-mfoot { display: none; }
 
 /* tombol Google (pedoman "Sign in with Google": putih, logo G berwarna) */
 .g-btn {
@@ -49,15 +50,31 @@ body.login-page { margin: 0; min-height: 100vh; min-height: 100dvh; display: gri
 .g-btn:hover:not(:disabled) { background: #f7f8f8; box-shadow: 0 1px 3px rgba(60, 64, 67, .3); }
 .g-btn:disabled { opacity: .55; cursor: default; }
 
-/* ---------- HP & tablet tegak: foto jadi latar penuh, kartu di atasnya ---------- */
+/* ---------- HP & tablet tegak: foto penuh, panel login menempel di bawah ---------- */
 @media (max-width: 860px) {
-  body.login-page { grid-template-columns: 1fr; }
+  body.login-page { display: block; }
   .lg-photo { position: fixed; inset: 0; min-height: 0; }
-  .lg-photo::after { background: linear-gradient(180deg, rgba(0, 0, 0, .6) 0%, rgba(0, 0, 0, .35) 45%, rgba(0, 0, 0, .8) 100%); }
-  .lg-logo { top: calc(24px + env(safe-area-inset-top)); left: 24px; width: 84px; }
-  .lg-title { display: none; }
-  .lg-dots { display: none; }
-  .lg-foot { left: 0; right: 0; bottom: calc(20px + env(safe-area-inset-bottom)); text-align: center; }
-  .lg-side { position: relative; z-index: 2; min-height: 100vh; min-height: 100dvh; background: none; padding: 120px 16px 80px; }
-  .lg-card-body { padding: 28px 22px 32px; }
+  .lg-photo::after { background: linear-gradient(180deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, .05) 30%, rgba(0, 0, 0, .25) 55%, rgba(0, 0, 0, .85) 100%); }
+  .lg-logo { top: calc(20px + env(safe-area-inset-top)); left: 20px; width: 72px; }
+  .lg-title, .lg-foot { display: none; }
+  .lg-dots { right: 20px; left: auto; top: calc(34px + env(safe-area-inset-top)); bottom: auto; }
+
+  .lg-side {
+    position: relative; z-index: 2; min-height: 100vh; min-height: 100dvh; padding: 0;
+    background: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch;
+  }
+  .lg-mtitle { display: block; padding: 0 22px 18px; color: #fff; }
+  .lg-mtitle h1 { margin: 0; font-size: 2rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+  .lg-mtitle p { margin: 4px 0 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -.02em; color: rgba(255, 255, 255, .6); }
+
+  /* panel bawah */
+  .lg-card { max-width: none; border: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -12px 40px -12px rgba(0, 0, 0, .55); }
+  .lg-card-bar { display: none; }
+  .lg-card-body { padding: 22px 20px calc(16px + env(safe-area-inset-bottom)); gap: 14px; }
+  .lg-card-body::before { content: ""; width: 38px; height: 4px; border-radius: 4px; background: #ddd; justify-self: center; margin: -8px 0 2px; }
+  .lg-card-body h2 { font-size: 1.3rem; }
+  .g-btn { height: 50px; border-radius: 14px; }
+  .lg-note { margin: -4px 0 0; font-size: .78rem; }
+  .lg-mfoot { display: block; margin: 2px 0 0; text-align: center; font-size: .78rem; color: var(--gray-2); }
+  .lg-mfoot a { color: var(--gray-1); text-underline-offset: 3px; }
 }

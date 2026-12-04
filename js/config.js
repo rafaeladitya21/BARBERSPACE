@@ -12,4 +12,6 @@
 window.SPES_CONFIG = {
   supabaseUrl: 'https://ftkvdpbvavbkjuqkzaxz.supabase.co',
   supabaseAnonKey: 'sb_publishable_hpktisPpg6gecvvwdCCexg_ghGqFwjU', // publishable key (aman untuk publik)
+  // kunci publik push notification (pasangan VAPID_PRIVATE_KEY di Edge Function Secrets)
+  vapidPublicKey: 'BFJJiZ-5NS8RtVAUrwYxMZlBS3Wub6unW91NXaID3lvhmwaIesSpI_zmr9Oxx07s6qBbuwwVA4vgFWmj3NegJ7E',
 };

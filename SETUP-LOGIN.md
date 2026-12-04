@@ -85,6 +85,20 @@ Kunci *anon* memang aman untuk dipasang di website. Yang menjaga data adalah atu
 
 Email yang belum didaftarkan akan ditolak dan dikembalikan ke halaman login dengan pesan "belum terdaftar".
 
+## 7. Notifikasi booking (opsional)
+
+Supaya staf mendapat pop-up dan push notification setiap ada booking baru:
+
+1. **Kunci VAPID**: buat sepasang kunci (misalnya Usage: 
+
+  web-push send-notification --endpoint=<url> [--key=<browser key>] [--auth=<auth secret>] [--payload=<message>] [--ttl=<seconds>] [--encoding=<encoding type>] [--vapid-subject=<vapid subject>] [--vapid-pubkey=<public key url base64>] [--vapid-pvtkey=<private key url base64>] [--proxy=<http proxy uri, e.g: http://127.0.0.1:8889>] [--gcm-api-key=<api key>]
+
+  web-push generate-vapid-keys [--json]). Kunci publik diisi ke  di .
+2. **Edge Function**: Supabase → Edge Functions → Deploy a new function → Via Editor. Beri nama , tempel isi , lalu Deploy. Setelah itu buka **Settings** function itu, matikan **Verify JWT**, dan Save.
+3. **Secrets** (Edge Functions → Secrets): , ,  (mis. ), dan  (teks acak panjang). **Kunci privat & rahasia jangan pernah di-commit.**
+4. **SQL**: jalankan , setelah mengganti  dengan nilai  yang sama. Kalau ditanya soal RLS, pilih **Run and enable RLS**.
+5. Di setiap HP/laptop staf: login → menu **Booking** → **Aktifkan notifikasi**. Di iPhone, buka dulu lewat **Add to Home Screen**.
+
 ---
 
 ### Catatan keamanan
