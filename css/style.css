@@ -1125,3 +1125,7 @@ body:not(.auth-wait) .auth-gate { display: none; }
 .bp-more { margin: -4px 0 0; font-size: .8rem; color: var(--gray-1); text-align: center; }
 @media (max-width: 680px) { .bk-pops { top: calc(72px + env(safe-area-inset-top)); bottom: auto; right: 16px; left: 16px; width: auto; } }
 @media (prefers-reduced-motion: reduce) { .bk-pop, .bp-bell { animation: none; } }
+
+/* sakelar batas booking (Pengaturan Booking) */
+.bk-limits { margin: 4px 0 14px; padding: 12px 14px; border: 1px dashed var(--gray-3); border-radius: 12px; display: grid; gap: 10px; }
+.bk-limits p { margin: 0; }

@@ -42,9 +42,19 @@ window.SpesBooking = (() => {
     date: r.date, time: hhmm(r.start_min), end: hhmm(r.start_min + (r.dur_min || 45)), status: r.status, createdAt: r.created_at, updatedAt: r.updated_at,
   });
   const toBarber = (r) => ({ id: r.id, name: r.name, price: r.price, desc: r.descr, active: r.active, photo: r.photo, examples: r.examples || [] });
-  const cleanShop = (s) => ({
-    name: text(s && s.name, 60) || 'Barber Spes', phone: text(s && s.phone, 20), note: text(s && s.note, 300), open: !(s && s.open === false),
-  });
+  const cleanShop = (s) => {
+    const out = { name: text(s && s.name, 60) || 'Barber Spes', phone: text(s && s.phone, 20), note: text(s && s.note, 300), open: !(s && s.open === false) };
+    // sakelar batas booking (kolom limit_device / limit_phone, supabase/booking-batas.sql)
+    if (s && (s.limitDevice !== undefined || s.limit_device !== undefined)) out.limitDevice = (s.limitDevice ?? s.limit_device) !== false;
+    if (s && (s.limitPhone !== undefined || s.limit_phone !== undefined)) out.limitPhone = (s.limitPhone ?? s.limit_phone) !== false;
+    return out;
+  };
+  const shopRow = (s) => {
+    const r = { name: s.name, phone: s.phone, note: s.note, open: s.open };
+    if (s.limitDevice !== undefined) r.limit_device = s.limitDevice;
+    if (s.limitPhone !== undefined) r.limit_phone = s.limitPhone;
+    return r;
+  };
 
   const routes = {
     // ---------- publik (form booking customer) ----------
@@ -68,7 +78,7 @@ window.SpesBooking = (() => {
     'GET admin/state': async () => {
       const c = sb();
       const [shop, barbers, bookings] = await Promise.all([
-        c.from('booking_shop').select('name, phone, note, open').eq('id', 1).maybeSingle(),
+        c.from('booking_shop').select('*').eq('id', 1).maybeSingle(),
         c.from('barbers').select('*').order('sort').order('name'),
         c.from('bookings').select('*').order('created_at'),
       ]);
@@ -80,7 +90,7 @@ window.SpesBooking = (() => {
     },
     'PUT admin/shop': async ({ json }) => {
       const s = cleanShop(json);
-      const { error } = await sb().from('booking_shop').update(s).eq('id', 1);
+      const { error } = await sb().from('booking_shop').update(shopRow(s)).eq('id', 1);
       check(error);
       return s;
     },

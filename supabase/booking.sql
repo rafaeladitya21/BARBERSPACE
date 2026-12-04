@@ -7,8 +7,10 @@
 --   - jadwal 09.00–21.00, slot 45 menit (09.00, 09.45, 10.30, … 20.15),
 --     hari ini s/d 6 hari ke depan, 1 slot = 1 customer per barber
 --   - jam buka & lama slot diatur di fungsi booking_cfg() di bawah
---   - maks. 3 booking aktif per nomor WhatsApp
---   - (tidak ada batas jumlah booking per perangkat)
+--   - maks. 3 booking aktif per nomor WhatsApp           (sakelar: booking_shop.limit_phone)
+--   - maks. 10 booking per perangkat (IP) per jam       (sakelar: booking_shop.limit_device)
+--     keduanya bisa dimatikan sementara (mis. saat testing) di aplikasi:
+--     Booking → Pengaturan Booking (Super Admin / Developer)
 --   - customer (tanpa login) hanya bisa: lihat info toko/barber/jam terisi & kirim booking
 --   - daftar booking (nama, no. WA) hanya bisa dibaca staf yang login
 -- =========================================================
@@ -19,7 +21,9 @@ create table if not exists public.booking_shop (
   name  text not null default 'Barber Spes' check (char_length(name) between 1 and 60),
   phone text not null default '' check (char_length(phone) <= 20),
   note  text not null default '' check (char_length(note) <= 300),
-  open  boolean not null default true
+  open  boolean not null default true,
+  limit_device boolean not null default true,  -- batas 10 booking per perangkat per jam
+  limit_phone  boolean not null default true   -- batas 3 booking aktif per nomor WA
 );
 insert into public.booking_shop (id) values (1) on conflict (id) do nothing;
 
@@ -150,6 +154,9 @@ declare
   v_phone text := left(btrim(regexp_replace(coalesce(p_phone, ''), '[[:cntrl:]]', ' ', 'g')), 20);
   v_raw text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
   v_digits text;
+  v_ip text := '';
+  v_lim_device boolean := true;
+  v_lim_phone boolean := true;
 
   v_code text;
   v_min int;
@@ -179,10 +186,26 @@ begin
     raise exception using errcode = 'PT409', message = 'Jam itu sudah lewat. Pilih jam lain ya.';
   end if;
 
-  select count(*) into n from bookings where phone_digits = v_digits and status in ('baru', 'konfirmasi');
-  if n >= 3 then raise exception using errcode = 'PT429', message = 'Nomor ini sudah punya 3 booking aktif. Hubungi kami lewat WhatsApp ya.'; end if;
+  select coalesce(s.limit_device, true), coalesce(s.limit_phone, true) into v_lim_device, v_lim_phone from booking_shop s where s.id = 1;
 
-  -- (batas jumlah booking per perangkat dimatikan atas permintaan pemilik)
+  if v_lim_phone then
+    select count(*) into n from bookings where phone_digits = v_digits and status in ('baru', 'konfirmasi');
+    if n >= 3 then raise exception using errcode = 'PT429', message = 'Nomor ini sudah punya 3 booking aktif. Hubungi kami lewat WhatsApp ya.'; end if;
+  end if;
+
+  -- anti-spam: maks. 10 booking per perangkat (IP) per jam
+  if v_lim_device then
+    begin
+      v_ip := btrim(split_part(coalesce(current_setting('request.headers', true)::json ->> 'x-forwarded-for', ''), ',', 1));
+    exception when others then v_ip := '';
+    end;
+    if v_ip <> '' then
+      delete from booking_recent where at < now() - interval '1 hour';
+      select count(*) into n from booking_recent where ip = v_ip;
+      if n >= 10 then raise exception using errcode = 'PT429', message = 'Terlalu banyak booking dari perangkat ini. Coba lagi nanti ya.'; end if;
+      insert into booking_recent (ip) values (v_ip);
+    end if;
+  end if;
 
   loop
     v_code := 'SPS-' || (select string_agg(substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + floor(random() * 31)::int, 1), '') from generate_series(1, 4));

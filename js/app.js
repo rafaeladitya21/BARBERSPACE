@@ -1092,16 +1092,26 @@ function shopEditor() {
   const s = bk.shop;
   return `<h3>Pengaturan Booking</h3>
     <label class="sw-wrap big"><input type="checkbox" class="switch" data-sf="open" ${s.open !== false ? 'checked' : ''}><span>Terima booking online<small>Jika dimatikan, form booking menampilkan pesan “sedang ditutup”.</small></span></label>
+    ${canTools() && s.limitDevice !== undefined ? `<div class="bk-limits">
+      <p class="muted small">Batas anti-spam — matikan sementara saat testing, lalu nyalakan lagi.</p>
+      <label class="sw-wrap"><input type="checkbox" class="switch" data-sf="limitDevice" ${s.limitDevice !== false ? 'checked' : ''}><span>Batasi 10 booking per perangkat per jam<small>${s.limitDevice !== false ? 'Aktif' : 'MATI — perangkat bisa booking tanpa batas'}</small></span></label>
+      <label class="sw-wrap"><input type="checkbox" class="switch" data-sf="limitPhone" ${s.limitPhone !== false ? 'checked' : ''}><span>Batasi 3 booking aktif per nomor WhatsApp<small>${s.limitPhone !== false ? 'Aktif' : 'MATI — satu nomor bisa booking tanpa batas'}</small></span></label>
+    </div>` : ''}
     <div class="form one">
       <label>No. WhatsApp barbershop<input data-sf="phone" type="tel" inputmode="tel" maxlength="20" value="${esc(s.phone)}" placeholder="08xxxxxxxxxx"></label>
       <label>Catatan di form booking<textarea data-sf="note" rows="3" maxlength="300" placeholder="mis. Buka setiap hari 10.00–21.00">${esc(s.note)}</textarea></label>
     </div>`;
 }
 
-const shopPayload = () => ({
-  name: db.settings.shopName || bk.shop.name || 'Barber Spes',
-  phone: String(bk.shop.phone || '').trim(), note: String(bk.shop.note || '').trim(), open: bk.shop.open !== false,
-});
+const shopPayload = () => {
+  const p = {
+    name: db.settings.shopName || bk.shop.name || 'Barber Spes',
+    phone: String(bk.shop.phone || '').trim(), note: String(bk.shop.note || '').trim(), open: bk.shop.open !== false,
+  };
+  if (bk.shop.limitDevice !== undefined) p.limitDevice = bk.shop.limitDevice !== false;
+  if (bk.shop.limitPhone !== undefined) p.limitPhone = bk.shop.limitPhone !== false;
+  return p;
+};
 
 function queueSaveShop(delay = 700) {
   bk.shopDirty = true;
@@ -2338,6 +2348,13 @@ document.addEventListener('change', (e) => {
       toast(el.checked ? `${b.name} tampil di form booking.` : `${b.name} disembunyikan dari form booking.`);
     } else if (el.dataset.bf === 'name' && !el.value.trim()) { b.name = 'Barber'; el.value = b.name; queueSaveBarbers(0); }
     else if (el.dataset.bf === 'price') el.value = Math.max(0, num(el.value));
+  } else if ((el.dataset.sf === 'limitDevice' || el.dataset.sf === 'limitPhone') && bk.shop) {
+    bk.shop[el.dataset.sf] = el.checked;
+    saveShop();
+    const what = el.dataset.sf === 'limitDevice' ? 'Batas 10 booking per perangkat' : 'Batas 3 booking per nomor WA';
+    toast(`${what} ${el.checked ? 'dinyalakan' : 'dimatikan'}.`);
+    const sm = el.closest('label').querySelector('small');
+    if (sm) sm.textContent = el.checked ? 'Aktif' : (el.dataset.sf === 'limitDevice' ? 'MATI — perangkat bisa booking tanpa batas' : 'MATI — satu nomor bisa booking tanpa batas');
   } else if (el.dataset.sf === 'open' && bk.shop) {
     bk.shop.open = el.checked;
     saveShop();
