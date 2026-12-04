@@ -1,0 +1,10 @@
+# Barber Spes di XAMPP (http://localhost/barberspes/)
+DirectoryIndex index.html
+Options -Indexes
+
+# html/js/css selalu dicek ulang ke server, supaya pembaruan aplikasi langsung terpakai
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

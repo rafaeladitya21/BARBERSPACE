@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Booking — Barber Spes</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/booking.css">
+</head>
+<body class="booking-page">
+  <header class="bk-hero">
+    <img class="bk-wordmark" src="assets/logo-wordmark.png" alt="Barber Spes">
+  </header>
+
+  <main class="bk-wrap">
+    <aside class="bk-intro">
+      <img class="bk-dollar" src="assets/logo-dollar.jpg" alt="">
+      <div class="bk-intro-text">
+        <h1>Booking Potong Rambut</h1>
+        <p>Isi nama &amp; nomor WhatsApp, pilih barber favoritmu dan jam potongnya. Buka setiap hari 08.00–23.00.</p>
+        <p class="bk-note" id="bk-note" hidden></p>
+      </div>
+    </aside>
+    <section id="bk-app" class="bk-app" aria-live="polite">
+      <div class="bk-card"><p class="muted">Memuat…</p></div>
+    </section>
+  </main>
+
+  <footer class="bk-foot">© <span id="bk-year"></span> <span id="bk-shop">Barber Spes</span></footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Contoh potongan" hidden>
+    <button class="lb-btn lb-x" data-lb="close" aria-label="Tutup">×</button>
+    <button class="lb-btn lb-prev" data-lb="prev" aria-label="Sebelumnya">‹</button>
+    <figure><img id="lb-img" alt="" draggable="false"><figcaption id="lb-cap"></figcaption></figure>
+    <button class="lb-btn lb-next" data-lb="next" aria-label="Berikutnya">›</button>
+  </div>
+
+  <script src="js/booking.js"></script>
+</body>
+</html>

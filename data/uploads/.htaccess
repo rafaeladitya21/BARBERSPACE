@@ -1,0 +1,8 @@
+# Hanya foto barber (jpg/png/webp) yang boleh dibuka dari browser
+Require all denied
+<FilesMatch "^[a-f0-9]+\.(jpg|png|webp)$">
+  Require all granted
+</FilesMatch>
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable"
+</IfModule>

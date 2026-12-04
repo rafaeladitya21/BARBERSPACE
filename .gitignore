@@ -1,0 +1,7 @@
+# data booking asli (nama & nomor WA customer) — jangan di-upload
+data/booking.json.php
+data/backup/
+# file sementara
+zz-*
+*.tmp
+data/.lock
