@@ -8,7 +8,7 @@
 --     hari ini s/d 6 hari ke depan, 1 slot = 1 customer per barber
 --   - jam buka & lama slot diatur di fungsi booking_cfg() di bawah
 --   - maks. 3 booking aktif per nomor WhatsApp
---   - maks. 10 booking per perangkat (IP) per jam
+--   - (tidak ada batas jumlah booking per perangkat)
 --   - customer (tanpa login) hanya bisa: lihat info toko/barber/jam terisi & kirim booking
 --   - daftar booking (nama, no. WA) hanya bisa dibaca staf yang login
 -- =========================================================
@@ -150,7 +150,7 @@ declare
   v_phone text := left(btrim(regexp_replace(coalesce(p_phone, ''), '[[:cntrl:]]', ' ', 'g')), 20);
   v_raw text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
   v_digits text;
-  v_ip text := '';
+
   v_code text;
   v_min int;
   c record;
@@ -182,17 +182,7 @@ begin
   select count(*) into n from bookings where phone_digits = v_digits and status in ('baru', 'konfirmasi');
   if n >= 3 then raise exception using errcode = 'PT429', message = 'Nomor ini sudah punya 3 booking aktif. Hubungi kami lewat WhatsApp ya.'; end if;
 
-  -- anti-spam: maks. 10 booking per perangkat (IP) per jam
-  begin
-    v_ip := btrim(split_part(coalesce(current_setting('request.headers', true)::json ->> 'x-forwarded-for', ''), ',', 1));
-  exception when others then v_ip := '';
-  end;
-  if v_ip <> '' then
-    delete from booking_recent where at < now() - interval '1 hour';
-    select count(*) into n from booking_recent where ip = v_ip;
-    if n >= 10 then raise exception using errcode = 'PT429', message = 'Terlalu banyak booking dari perangkat ini. Coba lagi nanti ya.'; end if;
-    insert into booking_recent (ip) values (v_ip);
-  end if;
+  -- (batas jumlah booking per perangkat dimatikan atas permintaan pemilik)
 
   loop
     v_code := 'SPS-' || (select string_agg(substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + floor(random() * 31)::int, 1), '') from generate_series(1, 4));
