@@ -1019,7 +1019,7 @@ function bookingWaLink(b) {
 
 function bookingItem(b) {
   const id = esc(b.id), wa = waNumber(b.phone), aktif = b.status === 'baru' || b.status === 'konfirmasi';
-  const waLink = bookingWaLink(b);
+  const waLink = bookingWaLink(b), slot = bookingSlot(b);
 
   // tombol utama = langkah berikutnya; sisanya ikon kecil
   let main = '', side = '';
