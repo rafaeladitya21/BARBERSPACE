@@ -51,7 +51,7 @@ window.SpesNotify = (() => {
   async function alertNew(list) {
     if (!list || !list.length) return;
     ting();
-    if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return; // tampil di panel notifikasi HP walau aplikasi sedang dibuka (tag sama dengan push server, jadi tidak dobel)
     const b = list[0];
     const title = list.length === 1 ? `Booking baru · ${b.code || ''}` : `${list.length} booking baru`;
     const body = list.length === 1 ? `${b.name || 'Customer'} · ${b.barberName || ''}\n${b.date || ''} ${dot(b.time)}–${dot(b.end)}` : list.map((x) => x.name).join(', ');
