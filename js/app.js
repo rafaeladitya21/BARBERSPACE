@@ -4,7 +4,9 @@
    Data disimpan di localStorage browser. Gunakan Backup!
    ========================================================= */
 
-const KEY = 'barberspes_db_v1';
+// data online (Supabase): salinan di browser memakai kunci sendiri; data lama di browser (barberspes_db_v1) tidak disentuh
+const ONLINE = !!(window.SpesSync && SpesSync.enabled);
+const KEY = ONLINE ? 'barberspes_db_online_v1' : 'barberspes_db_v1';
 const INCOME_CATS = ['Layanan', 'Penjualan Produk', 'Setoran Modal', 'Lainnya'];
 const EXPENSE_CATS = ['Sewa Tempat', 'Gaji & Komisi', 'Listrik & Air', 'Produk & Bahan', 'Peralatan', 'Marketing', 'Perawatan & Perbaikan', 'Lainnya'];
 const NON_OPERATING = ['Setoran Modal']; // menambah saldo, tapi bukan pendapatan usaha
@@ -149,8 +151,11 @@ function load() {
 
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(db)); }
-  catch (e) { toast('Gagal menyimpan data! Penyimpanan browser mungkin penuh.', 'err'); }
+  catch (e) { if (!ONLINE) toast('Gagal menyimpan data! Penyimpanan browser mungkin penuh.', 'err'); }
+  if (ONLINE && syncReady) SpesSync.queue();
 }
+let syncReady = false;
+const sync = { state: 'idle', msg: '' };
 
 let bootMsg = null;
 let db = load();
@@ -236,7 +241,7 @@ const roleInfo = () => SpesAuth.ROLES[ME.role] || SpesAuth.ROLES.admin;
 const canView = (v) => roleInfo().views.includes(v);
 const canTools = () => roleInfo().tools;
 // aksi berbahaya: hanya Super Admin & Developer
-const TOOL_ACTIONS = new Set(['reset-all', 'demo', 'import-json']);
+const TOOL_ACTIONS = new Set(['reset-all', 'demo', 'import-json', 'del-tx', 'del-customer', 'del-service', 'bk-del']);
 
 /* ---------- navigasi ---------- */
 let view = 'dashboard';
@@ -274,7 +279,9 @@ function renderBanner() {
   const lb = db.settings.lastBackup ? new Date(db.settings.lastBackup) : null;
   if (db.settings.demo) {
     b.innerHTML = `<div class="banner warn"><span>Sedang memakai <b>data contoh</b>. Hapus sebelum mulai mencatat transaksi asli.</span>${canTools() ? ' <button class="btn sm" data-action="reset-all">Hapus data contoh</button>' : ''}</div>`;
-  } else if (db.transactions.length && (!lb || Date.now() - lb > 7 * DAY)) {
+  } else if (ONLINE && (sync.state === 'offline' || sync.state === 'error')) {
+    b.innerHTML = `<div class="banner warn"><span>${esc(sync.msg)}</span> <button class="btn sm" data-action="sync-retry">${ic('refresh')}Coba lagi</button></div>`;
+  } else if (!ONLINE && db.transactions.length && (!lb || Date.now() - lb > 7 * DAY)) {
     b.innerHTML = `<div class="banner"><span>${lb ? 'Backup terakhir ' + fmtDate(lb) + '.' : 'Data belum pernah di-backup.'} Data hanya tersimpan di browser ini.</span> <button class="btn sm" data-action="export-json">${ic('download')}Backup sekarang</button></div>`;
   } else b.innerHTML = '';
   syncBannerH();
@@ -1586,7 +1593,7 @@ function renderSettings() {
       </div>
       <div class="card">
         <h3>Data &amp; Backup</h3>
-        <p class="muted small">Semua data tersimpan di browser perangkat ini. Lakukan backup rutin dan simpan filenya di tempat aman (Google Drive, flashdisk, dll.).</p>
+        <p class="muted small">${ONLINE ? 'Data kasir tersimpan <b>online</b> dan sama di semua perangkat staf. Backup (.json) tetap berguna sebagai arsip.' : 'Semua data tersimpan di browser perangkat ini. Lakukan backup rutin dan simpan filenya di tempat aman (Google Drive, flashdisk, dll.).'}</p>
         <p>Backup terakhir: <b>${s.lastBackup ? fmtDT(s.lastBackup) : 'belum pernah'}</b></p>
         <div class="row">
           <button class="btn primary" data-action="export-json">${ic('download')}Backup (.json)</button>
@@ -1811,6 +1818,7 @@ function seedDemo() {
    ========================================================= */
 const actions = {
   'close-modal': closeModal,
+  'sync-retry': () => { SpesSync.flush().then(() => SpesSync.refresh()); },
   'bp-close': (b) => closePopup(b),
   'bp-view': (b) => { closePopup(b); bk.filter = 'aktif'; go('booking'); },
   'bp-confirm': (b) => {
@@ -2126,7 +2134,8 @@ document.addEventListener('click', (e) => {
   if (nav) return go(nav.dataset.view);
   const a = e.target.closest('[data-action]');
   if (a && actions[a.dataset.action] && !a.disabled) {
-    if (TOOL_ACTIONS.has(a.dataset.action) && !canTools()) return toast('Hanya Super Admin atau Developer yang bisa melakukan ini.', 'err');
+    if (TOOL_ACTIONS.has(a.dataset.action) && !canTools()) return toast(/del/.test(a.dataset.action) ? 'Kasir tidak bisa menghapus data. Minta Super Admin atau Developer.' : 'Hanya Super Admin atau Developer yang bisa melakukan ini.', 'err');
+    if (a.dataset.action === 'demo' && ONLINE) return toast('Data contoh tidak bisa diisi ke data online, supaya tidak tercampur dengan data asli. Coba di http://localhost/barberspes/demo/ (mode lokal).', 'err');
     actions[a.dataset.action](a, e);
   }
 });
@@ -2370,7 +2379,7 @@ document.addEventListener('change', async (e) => {
   loadStaff();
 });
 window.addEventListener('hashchange', () => go(location.hash.slice(1)));
-window.addEventListener('storage', (e) => { if (e.key === KEY) { db = load(); render(); } }); // sinkron antar-tab
+window.addEventListener('storage', (e) => { if (e.key === KEY && !ONLINE) { db = load(); render(); } }); // sinkron antar-tab (mode online: lewat realtime)
 
 window.addEventListener('resize', syncBannerH);
 window.addEventListener('pagehide', flushBookingSaves);
@@ -2386,11 +2395,43 @@ async function boot() {
     return;
   }
   ME = me;
+  if (ONLINE) await startSync();
   $$('.nav button, .gear-btn').forEach((b) => { b.hidden = !canView(b.dataset.view); });
   renderUserChip();
   document.body.classList.remove('auth-wait');
   $('#auth-gate')?.remove();
   startApp();
+}
+
+/* ---------- data kasir online (js/kasir-sync.js) ---------- */
+let pendingRender = false;
+const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('main, .modal'); };
+// perubahan dari perangkat lain: tampilkan ulang (tunggu bila sedang mengetik)
+function remoteRender() {
+  if (!syncReady) return;
+  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* abaikan */ }
+  if (typing()) { pendingRender = true; return; }
+  render();
+}
+document.addEventListener('focusout', () => { if (pendingRender) setTimeout(() => { if (pendingRender && !typing()) { pendingRender = false; render(); } }, 150); });
+
+async function startSync() {
+  const gate = $('#auth-gate p');
+  if (gate) gate.textContent = 'Memuat data kasir…';
+  const fresh = await SpesSync.start({
+    role: ME.role,
+    getDb: () => db,
+    setDb: (d) => { const def = defaultDB(); db = { ...def, ...d, settings: { ...def.settings, ...(d.settings || {}) } }; },
+    onRemote: remoteRender,
+    onDenied: () => toast('Sebagian perubahan ditolak server karena hak akses akun ini. Data dikembalikan.', 'err'),
+    onStatus: (s) => { Object.assign(sync, s); if (syncReady) renderBanner(); },
+  });
+  if (fresh) {
+    const def = defaultDB();
+    db = { ...def, ...fresh, settings: { ...def.settings, ...(fresh.settings || {}) } };
+    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* abaikan */ }
+  }
+  syncReady = true;
 }
 
 function startApp() {

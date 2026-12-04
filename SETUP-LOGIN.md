@@ -33,6 +33,7 @@ Total waktu: sekitar 20 menit. Semua gratis.
 3. Di baris paling bawah, **ganti** `GANTI-DENGAN-GMAIL-KAMU@gmail.com` dengan Gmail pemilik. Email ini akan menjadi Super Admin pertama.
 4. Klik **Run**. Hasilnya harus *Success*.
 5. Buat query baru lagi, salin isi `supabase/booking.sql`, lalu **Run**. File ini membuat tabel booking online (slot 45 menit, buka 09.00–21.00) dan folder foto barber.
+6. Buat query baru lagi, salin isi `supabase/kasir.sql`, lalu **Run**. File ini membuat tabel data kasir online (transaksi, customer, layanan & harga, pengaturan toko).
 
 ## 3. Buat kunci login Google
 
@@ -100,5 +101,5 @@ Supaya staf mendapat pop-up dan push notification setiap ada booking baru:
 ### Catatan keamanan
 
 - Daftar pengguna dan role dijaga oleh database. Hanya Super Admin yang bisa mengubahnya, meskipun ada yang mencoba lewat kode browser.
-- **Data kasir** (transaksi dan customer) **masih tersimpan di browser** masing-masing perangkat, belum di database. Pembatasan menu untuk role Kasir berlaku di tampilan aplikasi. Untuk perlindungan penuh, data kasir perlu dipindah ke Supabase (langkah berikutnya).
+- **Data kasir** (transaksi, customer, layanan, pengaturan) tersimpan online lewat `supabase/kasir.sql` dan disinkronkan oleh `js/kasir-sync.js`. Kasir hanya bisa mencatat transaksi serta menambah/mengubah customer; menghapus & mengubah transaksi, harga, dan pengaturan hanya Super Admin & Developer (dijaga database).
 - **Booking online** sudah lewat Supabase (`supabase/booking.sql`), jadi jalan di Vercel maupun XAMPP. `api.php` hanya dipakai bila `js/config.js` dikosongkan.
