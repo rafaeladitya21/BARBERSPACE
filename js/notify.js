@@ -58,19 +58,18 @@ window.SpesNotify = (() => {
     if (!list || !list.length) return;
     ting();
     if (!('Notification' in window) || Notification.permission !== 'granted') return; // tampil di panel notifikasi HP walau aplikasi sedang dibuka (tag sama dengan push server, jadi tidak dobel)
-    const b = list[0];
-    const title = list.length === 1 ? 'Booking baru: ' + (b.name || 'Customer') : list.length + ' booking baru';
-    const body = list.length === 1
-      ? (b.barberName || '') + ' · ' + tgl(b.date) + ', ' + dot(b.time) + '–' + dot(b.end) + (b.code ? '\nKode ' + b.code : '')
-      : list.map((x) => x.name).join(', ');
-    const opt = {
-      body, tag: list.length === 1 ? 'booking-' + b.code : 'booking', renotify: true, requireInteraction: true, silent: false,
-      vibrate: [300, 120, 300, 120, 300], icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png', data: { url: 'app.html#booking' },
-    };
-    try {
-      const r = reg || (await navigator.serviceWorker?.getRegistration());
-      if (r) await r.showNotification(title, opt); else new Notification(title, opt);
-    } catch (e) { /* abaikan */ }
+    // satu notifikasi per booking (walau masuk bersamaan); tag per kode booking = sama dengan push server, jadi tidak dobel
+    let r = null;
+    try { r = reg || (await navigator.serviceWorker?.getRegistration()); } catch (e) { r = null; }
+    for (const b of list) {
+      const title = 'Booking baru: ' + (b.name || 'Customer');
+      const body = (b.barberName || '') + ' · ' + tgl(b.date) + ', ' + dot(b.time) + '–' + dot(b.end) + (b.code ? '\nKode ' + b.code : '');
+      const opt = {
+        body, tag: 'booking-' + (b.code || b.id), renotify: true, requireInteraction: true, silent: false,
+        vibrate: [300, 120, 300, 120, 300], icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png', data: { url: 'app.html#booking' },
+      };
+      try { if (r) await r.showNotification(title, opt); else new Notification(title, opt); } catch (e) { /* abaikan */ }
+    }
   }
 
   /* ---------- realtime ---------- */
