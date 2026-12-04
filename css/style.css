@@ -1129,3 +1129,8 @@ body:not(.auth-wait) .auth-gate { display: none; }
 /* sakelar batas booking (Pengaturan Booking) */
 .bk-limits { margin: 4px 0 14px; padding: 12px 14px; border: 1px dashed var(--gray-3); border-radius: 12px; display: grid; gap: 10px; }
 .bk-limits p { margin: 0; }
+
+/* sakelar booking online per barber (Pengaturan Booking) */
+.bk-barber-online { margin: -4px 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 10px; }
+.bk-barber-online p { margin: 0; }
+.bk-barber-online .is-off small { color: #b3261e; font-weight: 600; }

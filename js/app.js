@@ -1092,6 +1092,7 @@ function shopEditor() {
   const s = bk.shop;
   return `<h3>Pengaturan Booking</h3>
     <label class="sw-wrap big"><input type="checkbox" class="switch" data-sf="open" ${s.open !== false ? 'checked' : ''}><span>Terima booking online<small>Jika dimatikan, form booking menampilkan pesan “sedang ditutup”.</small></span></label>
+    ${barberOnlineList()}
     ${canTools() && s.limitDevice !== undefined ? `<div class="bk-limits">
       <p class="muted small">Batas anti-spam — matikan sementara saat testing, lalu nyalakan lagi.</p>
       <label class="sw-wrap"><input type="checkbox" class="switch" data-sf="limitDevice" ${s.limitDevice !== false ? 'checked' : ''}><span>Batasi 10 booking per perangkat per jam<small>${s.limitDevice !== false ? 'Aktif' : 'MATI — perangkat bisa booking tanpa batas'}</small></span></label>
@@ -1101,6 +1102,37 @@ function shopEditor() {
       <label>No. WhatsApp barbershop<input data-sf="phone" type="tel" inputmode="tel" maxlength="20" value="${esc(s.phone)}" placeholder="08xxxxxxxxxx"></label>
       <label>Catatan di form booking<textarea data-sf="note" rows="3" maxlength="300" placeholder="mis. Buka setiap hari 10.00–21.00">${esc(s.note)}</textarea></label>
     </div>`;
+}
+
+/* sakelar booking online per barber: barber yang off tetap tampil di form, tapi abu-abu & tidak bisa dipilih */
+const barberOnlineNote = (b) => b.online !== false ? 'Menerima booking online' : 'OFF — tampil abu-abu di form booking';
+function barberOnlineList() {
+  const list = bk.barbers.filter((b) => b.active !== false);
+  if (!list.length) return '';
+  return `<div class="bk-barber-online">
+      <p class="muted small">Booking online per barber — matikan saat barber libur / penuh. Barber lain tetap bisa dibooking.</p>
+      ${list.map((b) => `<label class="sw-wrap${b.online === false ? ' is-off' : ''}"><input type="checkbox" class="switch" data-bo="${esc(b.id)}" ${b.online !== false ? 'checked' : ''}><span>${esc(b.name)}<small>${barberOnlineNote(b)}</small></span></label>`).join('')}
+    </div>`;
+}
+async function setBarberOnline(el) {
+  const b = bk.barbers.find((x) => x.id === el.dataset.bo);
+  if (!b) return;
+  const on = el.checked, lbl = el.closest('label');
+  const paint = (v) => {
+    el.checked = v;
+    lbl.classList.toggle('is-off', !v);
+    lbl.querySelector('small').textContent = barberOnlineNote({ online: v });
+  };
+  paint(on);
+  el.disabled = true;
+  try {
+    await api('admin/barber-online', { method: 'PUT', json: { id: b.id, online: on } });
+    b.online = on;
+    toast(on ? `${b.name} kembali menerima booking online.` : `Booking online ${b.name} dimatikan. Di form tampil abu-abu.`);
+  } catch (e) {
+    paint(b.online !== false);
+    toast(e.message, 'err');
+  } finally { el.disabled = false; }
 }
 
 const shopPayload = () => {
@@ -2355,6 +2387,8 @@ document.addEventListener('change', (e) => {
     toast(`${what} ${el.checked ? 'dinyalakan' : 'dimatikan'}.`);
     const sm = el.closest('label').querySelector('small');
     if (sm) sm.textContent = el.checked ? 'Aktif' : (el.dataset.sf === 'limitDevice' ? 'MATI — perangkat bisa booking tanpa batas' : 'MATI — satu nomor bisa booking tanpa batas');
+  } else if (el.dataset.bo) {
+    setBarberOnline(el);
   } else if (el.dataset.sf === 'open' && bk.shop) {
     bk.shop.open = el.checked;
     saveShop();

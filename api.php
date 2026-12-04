@@ -163,6 +163,7 @@ function clean_barbers($in)
             'price' => to_int(isset($b['price']) ? $b['price'] : 0, 0, 100000000),
             'desc' => to_text(isset($b['desc']) ? $b['desc'] : null, 120),
             'active' => !array_key_exists('active', $b) || $b['active'] !== false,
+            'online' => !array_key_exists('online', $b) || $b['online'] !== false,
             'photo' => $photo,
             'examples' => $ex,
         ];
@@ -438,6 +439,7 @@ function handle($method, $r)
                 'name' => isset($b['name']) ? $b['name'] : '',
                 'price' => isset($b['price']) ? $b['price'] : 0,
                 'desc' => isset($b['desc']) ? $b['desc'] : '',
+                'online' => !(isset($b['online']) && $b['online'] === false),
                 'photo' => isset($b['photo']) ? $b['photo'] : '',
                 'examples' => isset($b['examples']) && is_array($b['examples']) ? array_values($b['examples']) : [],
             ];
@@ -466,6 +468,7 @@ function handle($method, $r)
                 if (isset($b['id']) && $b['id'] === $bid && !(isset($b['active']) && $b['active'] === false)) { $barber = $b; break; }
             }
             if ($barber === null) fail(400, 'Barber tidak tersedia. Muat ulang halaman lalu pilih lagi.');
+            if (isset($barber['online']) && $barber['online'] === false) fail(400, 'Barber ini sedang tidak menerima booking online. Silakan pilih barber lain.');
             // jadwal: tanggal dalam 7 hari, jam buka, belum lewat, belum diambil orang lain
             if (!in_array($date, slot_days(), true)) fail(400, 'Pilih tanggal booking dulu ya.');
             if ($hour < OPEN_HOUR || $hour >= CLOSE_HOUR) fail(400, 'Pilih jam booking dulu ya.');
@@ -527,10 +530,31 @@ function handle($method, $r)
         need($method, 'PUT');
         $list = clean_barbers(read_json(1048576, true));
         return with_db(function ($db) use ($list) {
+            // status booking online diatur lewat admin/barber-online, jangan tertimpa editor barber
+            $was = [];
+            foreach ($db['barbers'] as $b) if (isset($b['id'])) $was[$b['id']] = !(isset($b['online']) && $b['online'] === false);
+            foreach ($list as $i => $b) if (isset($was[$b['id']])) $list[$i]['online'] = $was[$b['id']];
             $db['barbers'] = $list;
             save_db($db);
             remove_unused_uploads($db);
             return [200, $list];
+        });
+    }
+
+    if ($r === 'admin/barber-online') {
+        need($method, 'PUT');
+        $in = read_json(4096, false);
+        $id = to_text(isset($in['id']) ? $in['id'] : null, 40);
+        $on = !(isset($in['online']) && $in['online'] === false);
+        return with_db(function ($db) use ($id, $on) {
+            foreach ($db['barbers'] as $i => $b) {
+                if (isset($b['id']) && $b['id'] === $id) {
+                    $db['barbers'][$i]['online'] = $on;
+                    save_db($db);
+                    return [200, ['id' => $id, 'name' => $b['name'], 'online' => $on]];
+                }
+            }
+            fail(404, 'Barber tidak ditemukan.');
         });
     }
 

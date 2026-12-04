@@ -13,6 +13,7 @@
   const VERIFIED = '<svg class="bc-verified" viewBox="0 0 24 24" role="img" aria-label="Terverifikasi"><path class="vb" d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/><path class="vc" d="m16 9-5.5 5.5L8 12"/></svg>';
   const ME_KEY = 'spes_booking_me'; // nama & nomor terakhir, supaya customer tidak mengetik ulang
 
+  const isOn = (b) => b.online !== false; // sakelar "booking online" per barber
   const app = $('#bk-app');
   const state = { info: null, step: 1, barberId: null, date: '', time: null, sending: false, done: null, name: '', phone: '', errField: '' };
 
@@ -97,8 +98,10 @@
     const note = $('#bk-note');
     note.textContent = info.shop.note || '';
     note.hidden = !info.shop.note;
-    if (!info.barbers.some((b) => b.id === state.barberId)) state.barberId = null;
-    if (info.barbers.length === 1) state.barberId = info.barbers[0].id; // hanya satu barber: langsung terpilih
+    // barber yang booking online-nya dimatikan tetap tampil (abu-abu), tapi tidak bisa dipilih
+    const avail = info.barbers.filter(isOn);
+    if (!avail.some((b) => b.id === state.barberId)) state.barberId = null;
+    if (avail.length === 1) state.barberId = avail[0].id; // hanya satu barber tersedia: langsung terpilih
   }
 
   async function start() {
@@ -173,9 +176,10 @@
 
   function barberCard(b) {
     const ex = Array.isArray(b.examples) ? b.examples : [];
-    return `<div class="barber-card" role="radio" aria-checked="false" tabindex="0" data-id="${esc(b.id)}">
+    const off = !isOn(b);
+    return `<div class="barber-card${off ? ' off' : ''}" role="radio" aria-checked="false" ${off ? 'aria-disabled="true" tabindex="-1"' : 'tabindex="0"'} data-id="${esc(b.id)}">
       <div class="bc-photo">${b.photo ? `<img src="${esc(b.photo)}" alt="Foto ${esc(b.name)}" loading="lazy">` : `<span class="ph" aria-hidden="true">${esc(initials(b.name))}</span>`}<span class="bc-check">${CHECK}</span></div>
-      <div class="bc-body"><b class="bc-name">${nameWithBadge(b.name)}</b>${b.desc ? `<span class="bc-desc">${esc(b.desc)}</span>` : ''}<span class="bc-price">${rp(b.price)}</span></div>
+      <div class="bc-body"><b class="bc-name">${nameWithBadge(b.name)}</b>${b.desc ? `<span class="bc-desc">${esc(b.desc)}</span>` : ''}${off ? '<span class="bc-off-note">Sedang tidak menerima booking online</span>' : ''}<span class="bc-price">${rp(b.price)}</span></div>
       ${ex.length ? `<div class="bc-ex-label">Contoh potongan</div>
       <div class="bc-ex">${ex.map((u, i) => `<button type="button" class="bc-thumb" data-i="${i}" aria-label="Lihat contoh potongan ${i + 1} dari ${esc(b.name)}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
     </div>`;
@@ -248,6 +252,8 @@
   }
 
   function select(id) {
+    const b = state.info.barbers.find((x) => x.id === id);
+    if (b && !isOn(b)) { setErr(`${b.name} sedang tidak menerima booking online. Silakan pilih barber lain ya.`, 'barber'); return; }
     state.barberId = id;
     updateSel();
     if (state.errField === 'barber') setErr('');
@@ -438,7 +444,8 @@
     if (!card) return;
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(card.dataset.id); }
     else if (/^Arrow(Right|Down|Left|Up)$/.test(e.key)) {
-      const cards = [...app.querySelectorAll('.barber-card')];
+      const cards = [...app.querySelectorAll('.barber-card:not(.off)')];
+      if (!cards.includes(card)) return;
       const next = cards[(cards.indexOf(card) + (/Right|Down/.test(e.key) ? 1 : -1) + cards.length) % cards.length];
       e.preventDefault(); next.focus(); select(next.dataset.id);
     }

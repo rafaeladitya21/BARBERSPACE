@@ -41,7 +41,7 @@ window.SpesBooking = (() => {
     barberId: r.barber_id, barberName: r.barber_name, price: r.price,
     date: r.date, time: hhmm(r.start_min), end: hhmm(r.start_min + (r.dur_min || 45)), status: r.status, createdAt: r.created_at, updatedAt: r.updated_at,
   });
-  const toBarber = (r) => ({ id: r.id, name: r.name, price: r.price, desc: r.descr, active: r.active, photo: r.photo, examples: r.examples || [] });
+  const toBarber = (r) => ({ id: r.id, name: r.name, price: r.price, desc: r.descr, active: r.active, online: r.online !== false, photo: r.photo, examples: r.examples || [] });
   const cleanShop = (s) => {
     const out = { name: text(s && s.name, 60) || 'Barber Spes', phone: text(s && s.phone, 20), note: text(s && s.note, 300), open: !(s && s.open === false) };
     // sakelar batas booking (kolom limit_device / limit_phone, supabase/booking-batas.sql)
@@ -113,6 +113,15 @@ window.SpesBooking = (() => {
       const { error } = await del;
       check(error);
       return rows.map(toBarber);
+    },
+    // sakelar booking online per barber (semua staf; supabase/barber-online.sql)
+    'PUT admin/barber-online': async ({ json }) => {
+      const id = text(json && json.id, 40);
+      if (!/^[a-zA-Z0-9_-]{4,40}$/.test(id)) fail(400, 'Barber tidak valid.');
+      const { data, error } = await sb().rpc('set_barber_online', { p_id: id, p_online: !(json && json.online === false) });
+      if (error && String(error.code) === 'PGRST202') fail(501, 'Fitur ini belum aktif di database. Jalankan supabase/barber-online.sql di Supabase.');
+      check(error);
+      return data;
     },
     'POST admin/upload': async ({ body, type }) => {
       if (!(body instanceof Blob)) fail(400, 'Format gambar tidak didukung. Gunakan JPG, PNG, atau WEBP.');
