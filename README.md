@@ -18,6 +18,10 @@ Begitu dibuka, aplikasi langsung berisi:
 
 Data booking customer tidak ikut di-download. Data itu dibuat baru di setiap laptop.
 
+## Coba dengan data contoh
+
+Buka http://localhost/barberspes/demo/ lalu klik **Isi data contoh**. Aplikasi akan berisi 6 bulan transaksi & customer palsu untuk mencoba dashboard dan grafik (versi 3 bulan: http://localhost/barberspes/demo/?bulan=3). Data kasir yang sudah ada di browser akan diganti, jadi Backup dulu kalau perlu.
+
 ## Pindah data dari laptop lama
 
 - **Kasir** (transaksi, customer): di laptop lama buka **Pengaturan → Backup (.json)**. Di laptop baru buka **Pengaturan → Pulihkan Backup**.

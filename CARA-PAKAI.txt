@@ -25,7 +25,17 @@ BARBER SPES - CARA PAKAI (XAMPP)
      index.html dibuka langsung): Pengaturan > Backup di sana, lalu
      Pengaturan > Pulihkan Backup di http://localhost/barberspes/
 
-5. PENTING
+5. MEMBER (10x POTONG = GRATIS 1x POTONG)
+   - Jadikan member: menu Customer > Ubah > nyalakan "Member", atau di Kasir
+     setelah memilih customer, ketuk "Jadikan member".
+   - Setiap transaksi berisi Haircut = 1 stempel (dihitung sejak jadi member).
+     Treatment saja tidak menambah stempel.
+   - Setelah 10 stempel, di Kasir muncul "Potong gratis siap diklaim":
+     masukkan layanan Haircut ke keranjang, lalu ketuk "Klaim" -> haircut jadi Rp 0.
+     Stempel kembali ke 0 setelah transaksi disimpan.
+   - Kartu stempel terlihat di detail customer, daftar customer, dan struk.
+
+6. PENTING
    - Selalu buka lewat http://localhost/barberspes/ (alamat yang sama),
      karena data kasir di browser terikat ke alamat.
    - Jangan buka aplikasi ke internet sebelum ada login/PIN.

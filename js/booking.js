@@ -139,11 +139,27 @@
     updateSel();
   }
 
+  // kata terakhir + centang biru dibungkus supaya tidak terpisah baris
+  function nameWithBadge(name) {
+    const s = String(name || '').trim(), i = s.lastIndexOf(' ');
+    return i < 0 ? `<span class="nw">${esc(s)}${VERIFIED}</span>` : `${esc(s.slice(0, i))} <span class="nw">${esc(s.slice(i + 1))}${VERIFIED}</span>`;
+  }
+
+  // 081234567890 -> 0812-3456-7890 (hanya tampilan)
+  function fmtPhone(p) {
+    const raw = String(p || '').trim();
+    let d = raw.replace(/\D/g, '');
+    if (d.startsWith('62')) d = '0' + d.slice(2);
+    else if (d.startsWith('8')) d = '0' + d;
+    if (!/^0\d{8,13}$/.test(d)) return raw;
+    return [d.slice(0, 4), d.slice(4, 8), d.slice(8)].filter(Boolean).join('-');
+  }
+
   function barberCard(b) {
     const ex = Array.isArray(b.examples) ? b.examples : [];
     return `<div class="barber-card" role="radio" aria-checked="false" tabindex="0" data-id="${esc(b.id)}">
       <div class="bc-photo">${b.photo ? `<img src="${esc(b.photo)}" alt="Foto ${esc(b.name)}" loading="lazy">` : `<span class="ph" aria-hidden="true">${esc(initials(b.name))}</span>`}<span class="bc-check">${CHECK}</span></div>
-      <div class="bc-body"><b class="bc-name">${esc(b.name)}${VERIFIED}</b>${b.desc ? `<span class="bc-desc">${esc(b.desc)}</span>` : ''}<span class="bc-price">${rp(b.price)}</span></div>
+      <div class="bc-body"><b class="bc-name">${nameWithBadge(b.name)}</b>${b.desc ? `<span class="bc-desc">${esc(b.desc)}</span>` : ''}<span class="bc-price">${rp(b.price)}</span></div>
       ${ex.length ? `<div class="bc-ex-label">Contoh potongan</div>
       <div class="bc-ex">${ex.map((u, i) => `<button type="button" class="bc-thumb" data-i="${i}" aria-label="Lihat contoh potongan ${i + 1} dari ${esc(b.name)}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
     </div>`;
@@ -196,7 +212,7 @@
     $('#bk-month').textContent = `${BULAN[sel.getUTCMonth()]} ${sel.getUTCFullYear()}`;
     $('#bk-days').innerHTML = sl.days.map((d, i) => {
       const x = ymd(d), n = freeCount(b.id, d), on = d === state.date;
-      return `<button type="button" class="bk-day${on ? ' on' : ''}${i === 0 ? ' today' : ''}" data-day="${esc(d)}" ${n ? '' : 'disabled'} aria-pressed="${on}"
+      return `<button type="button" class="bk-day${on ? ' on' : ''}${i === 0 ? ' is-today' : ''}" data-day="${esc(d)}" ${n ? '' : 'disabled'} aria-pressed="${on}"
         aria-label="${esc(dayLabel(d))}${n ? `, ${n} jam kosong` : ', penuh'}">
         <span>${HARI[x.getUTCDay()].slice(0, 3)}</span><b>${x.getUTCDate()}</b><i></i></button>`;
     }).join('');
@@ -342,7 +358,7 @@
           <div class="tk-cut" aria-hidden="true"></div>
           <div class="tk-who">
             <div><small>Nama</small><b>${esc(d.name)}</b></div>
-            <div><small>WhatsApp</small><b>${esc(d.phone)}</b></div>
+            <div><small>WhatsApp</small><b>${esc(fmtPhone(d.phone))}</b></div>
           </div>
         </div>
 
@@ -423,6 +439,12 @@
   });
 
   app.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+  // nomor WA dirapikan saat kolom ditinggalkan (0812-3456-7890)
+  app.addEventListener('focusout', (e) => {
+    if (e.target.id !== 'f-phone') return;
+    const f = fmtPhone(e.target.value);
+    if (f !== e.target.value) e.target.value = f;
+  });
 
   // gambar gagal dimuat (mis. file sudah dihapus): foto -> inisial, contoh -> disembunyikan
   app.addEventListener('error', (e) => {

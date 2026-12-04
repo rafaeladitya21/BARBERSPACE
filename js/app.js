@@ -43,6 +43,9 @@ const fmtDate = (d, o) => new Date(d).toLocaleDateString('id-ID', o || { day: 'n
 const fmtTime = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 const fmtDT = (d) => fmtDate(d) + ' ' + fmtTime(d);
 const toLocalInput = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
+// isian uang: tampil "Rp 100.000", nilai yang dipakai cukup angkanya
+const moneyDigits = (v) => String(v ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+const moneyFmt = (v) => { const d = moneyDigits(v); return d ? 'Rp ' + Number(d).toLocaleString('id-ID') : ''; };
 const opts = (arr, sel) => arr.map((v) => `<option ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
 
 function toast(msg, kind = 'ok') {
@@ -375,11 +378,11 @@ function renderDashboard() {
 
   let rwVal, rwSub, rwCls;
   if (rw.empty) { rwVal = '—'; rwSub = 'Belum ada transaksi'; rwCls = ''; }
-  else if (rw.burn <= 0) { rwVal = '∞'; rwSub = `Arus kas positif · surplus ${rp(-rw.burn)}/bln`; rwCls = 'good'; }
+  else if (rw.burn <= 0) { rwVal = '∞'; rwSub = `Surplus ${rp(-rw.burn)}/bln`; rwCls = 'good'; }
   else if (rw.bal <= 0) { rwVal = 'Kas habis'; rwSub = `Burn ${rp(rw.burn)}/bln`; rwCls = 'bad'; }
   else {
     rwVal = rw.months.toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' bulan';
-    rwSub = `Burn bersih ${rp(rw.burn)}/bln`;
+    rwSub = `Burn ${rp(rw.burn)}/bln`;
     rwCls = rw.months < 3 ? 'bad' : rw.months < 6 ? 'warn' : 'good';
   }
   const rwBadge = { good: 'AMAN', warn: 'WASPADA', bad: 'KRITIS' }[rwCls];
@@ -396,11 +399,10 @@ function renderDashboard() {
     </div>
 
     <div class="kpis">
+      <div class="kpi runway ${rwCls}"><label>Runway Kas${rwBadge ? `<em class="badge">${rwBadge}</em>` : ''}</label><b>${rwVal}</b><span class="muted">${rwSub}</span></div>
       <div class="kpi"><label>Saldo Kas</label><b class="${rw.bal < 0 ? 'neg' : ''}">${rp(rw.bal)}</b><span class="muted">per saat ini</span></div>
       <div class="kpi"><label>Pemasukan</label><div class="kpi-val"><b class="pos">${rp(cur.inc)}</b>${delta(cur.inc, prev.inc)}</div><span class="muted">vs periode lalu ${rp(prev.inc)}</span>${cur.modal ? `<span class="muted">+ setoran modal ${rp(cur.modal)}</span>` : ''}</div>
       <div class="kpi"><label>Pengeluaran</label><div class="kpi-val"><b class="neg">${rp(cur.out)}</b>${delta(cur.out, prev.out, true)}</div><span class="muted">vs periode lalu ${rp(prev.out)}</span></div>
-      <div class="kpi runway ${rwCls}"><label>Runway Kas${rwBadge ? `<em class="badge">${rwBadge}</em>` : ''}</label><b>${rwVal}</b><span class="muted">${rwSub}</span>
-        ${!rw.empty && isFinite(rw.monthsNoIncome) ? `<span class="muted">Tanpa pemasukan: ${rw.monthsNoIncome.toLocaleString('id-ID', { maximumFractionDigits: 1 })} bln · dasar ${rw.days} hari data</span>` : ''}</div>
     </div>
 
     <div class="card">
@@ -413,9 +415,8 @@ function renderDashboard() {
       <div id="ch-bal" class="chart"></div>
     </div>
 
-    <div class="grid3">
+    <div class="grid2">
       <div class="card"><h3>Pengeluaran per Kategori</h3>${breakdown(sortE(expCat), C_OUT)}</div>
-      <div class="card"><h3>Layanan Terlaris</h3>${breakdown(Object.entries(svc).sort((a, b) => b[1].total - a[1].total).slice(0, 8).map(([k, v]) => [k, v.total, v.qty + '×']), C_BAL)}</div>
       <div class="card"><h3>Metode Pembayaran</h3>${breakdown(sortE(pay), C_IN)}</div>
     </div>`;
 
@@ -444,9 +445,10 @@ function renderCustBox() {
   const c = db.customers.find((x) => x.id === kasir.customerId);
   if (kasir.customerId && !c) kasir.customerId = '';
   if (c) {
-    box.innerHTML = `<div class="cust-chip"><span class="av">${esc(c.name.trim().charAt(0).toUpperCase() || '?')}</span>
-      <div><b>${esc(c.name)}</b><small>${esc(c.phone || 'Tanpa no. HP')}</small></div>
-      <button class="btn sm" data-action="clear-cust">${ic('x')}Ganti</button></div>`;
+    box.innerHTML = `<div class="cust-chip${c.member ? ' is-member' : ''}"><span class="av">${esc(c.name.trim().charAt(0).toUpperCase() || '?')}</span>
+      <div><b>${esc(c.name)}</b><small>${c.member ? 'Member · ' : ''}${c.phone ? esc(fmtPhone(c.phone)) : 'Tanpa no. HP'}</small></div>
+      <button class="btn sm" data-action="clear-cust">${ic('x')}Ganti</button></div><div id="mem-box"></div>`;
+    renderMemberStrip();
   } else {
     box.innerHTML = `<div class="row">
         <label class="search">${ic('search')}<input id="cust-search" placeholder="Cari nama / no. HP…" value="${esc(kasir.search)}" autocomplete="off"></label>
@@ -454,6 +456,25 @@ function renderCustBox() {
       </div><div id="cust-results" class="cust-results"></div>`;
     renderCustResults();
   }
+}
+
+/* kartu stempel mini di bawah customer terpilih (kasir) */
+function renderMemberStrip() {
+  const el = $('#mem-box');
+  if (!el) return;
+  const c = db.customers.find((x) => x.id === kasir.customerId);
+  if (!c) { el.innerHTML = ''; return; }
+  if (!c.member) {
+    el.innerHTML = `<button class="mem-join" data-action="make-member" data-id="${c.id}"><span class="mj-tx"><b>Belum member</b><small>Kumpulkan ${MEMBER_GOAL}× potong, gratis 1×</small></span><span class="mj-cta">Jadikan member</span></button>`;
+    return;
+  }
+  const card = memberCard(c), claimed = kasir.cart.some((i) => i.free);
+  el.innerHTML = `<div class="mem-strip">
+      ${stampsHtml(card, 'mini')}
+      <span class="mem-count">${card.stamps}<small>/${MEMBER_GOAL}</small></span>
+    </div>
+    ${card.ready ? `<div class="reward${claimed ? ' claimed' : ''}">${ic('gift')}<span>${claimed ? 'Potong gratis dipakai di transaksi ini' : '<b>Potong gratis</b> siap diklaim'}</span>
+      <button class="btn sm" data-action="${claimed ? 'unclaim-reward' : 'claim-reward'}">${claimed ? 'Batal' : 'Klaim'}</button></div>` : ''}`;
 }
 
 function renderCustResults() {
@@ -466,7 +487,7 @@ function renderCustResults() {
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, 6);
   el.innerHTML = found.length
-    ? found.map((c) => `<button class="cust-opt" data-action="pick-cust" data-id="${c.id}"><b>${esc(c.name)}</b><small>${esc(c.phone || '')}</small></button>`).join('')
+    ? found.map((c) => `<button class="cust-opt" data-action="pick-cust" data-id="${c.id}"><b>${esc(c.name)}${c.member ? ' <span class="tag mem">Member</span>' : ''}</b><small>${esc(fmtPhone(c.phone))}</small></button>`).join('')
     : `<p class="hint">Tidak ditemukan. <a href="#" data-action="new-customer" data-from="kasir">Tambah “${esc(kasir.search.trim())}” sebagai customer baru</a></p>`;
 }
 
@@ -493,6 +514,12 @@ function barberList() {
 const svcBarber = (s) => barberList().find((b) => normName(b.name) === normName(s.name));
 const svcInitials = (n) => String(n).replace(/^haircut\s+by\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
+// kata terakhir + centang biru dibungkus supaya tidak terpisah baris
+function nameWithBadge(name) {
+  const s = String(name || '').trim(), i = s.lastIndexOf(' ');
+  return i < 0 ? `<span class="nw">${esc(s)}${VERIFIED}</span>` : `${esc(s.slice(0, i))} <span class="nw">${esc(s.slice(i + 1))}${VERIFIED}</span>`;
+}
+
 function svcListHtml(active) {
   return serviceGroups(active).map(([cat, list]) => `
     <div class="svc-cat">${esc(cat)}<small>${list.length}</small></div>
@@ -502,7 +529,7 @@ function svcListHtml(active) {
         if (!b) return `<button class="svc" data-action="add-item" data-id="${s.id}"><span>${esc(s.name)}</span>${s.desc ? `<em>${esc(s.desc)}</em>` : ''}<b>${rp(s.price)}</b></button>`;
         return `<button class="svc svc-barber" data-action="add-item" data-id="${s.id}">
           <span class="svc-ph">${b.photo ? `<img src="${esc(b.photo)}" alt="" loading="lazy">` : esc(svcInitials(s.name))}</span>
-          <span class="svc-bt"><span class="svc-bn">${esc(s.name)}${VERIFIED}</span>${s.desc ? `<em>${esc(s.desc)}</em>` : ''}<b>${rp(s.price)}</b></span>
+          <span class="svc-bt"><span class="svc-bn">${nameWithBadge(s.name)}</span>${s.desc ? `<em>${esc(s.desc)}</em>` : ''}<b>${rp(s.price)}</b></span>
         </button>`;
       }).join('')}
     </div>`).join('')
@@ -525,7 +552,7 @@ function renderKasir() {
   $('#view-kasir').innerHTML = `
     <div class="kasir">
       <div class="card">
-        <div class="card-h"><h3>Layanan</h3><button class="btn sm" data-action="custom-item">${ic('plus')}Item manual</button></div>
+        <div class="card-h"><h3>Layanan</h3></div>
         <div id="svc-list">${svcListHtml(active)}</div>
       </div>
 
@@ -540,7 +567,6 @@ function renderKasir() {
 
           <div class="totals">
             <div><span>Subtotal</span><b id="t-sub"></b></div>
-            <div><span>Diskon (Rp)</span><input id="k-disc" type="number" inputmode="numeric" min="0" step="1000" value="${kasir.discount || ''}" placeholder="0"></div>
           </div>
 
           <span class="lbl">Metode Pembayaran</span>
@@ -548,12 +574,11 @@ function renderKasir() {
 
           <div id="cash-row" class="cash-box" ${kasir.payment !== 'Tunai' ? 'hidden' : ''}>
             <div class="totals">
-              <div><span>Uang Diterima</span><input id="k-cash" type="number" inputmode="numeric" min="0" step="1000" value="${kasir.cash}" placeholder="opsional"></div>
+              <div><span>Uang Diterima</span><input id="k-cash" class="money" type="text" inputmode="numeric" autocomplete="off" value="${moneyFmt(kasir.cash)}" placeholder="opsional"></div>
             </div>
             <div id="cash-chips" class="chips"></div>
           </div>
 
-          <input id="k-note" placeholder="Catatan (opsional)" value="${esc(kasir.note)}">
         </div>
         <div class="cart-foot">
           <div class="grand"><span>Total</span><b id="t-total"></b></div>
@@ -578,7 +603,11 @@ function renderKasir() {
 function renderCart() {
   const el = $('#cart-lines');
   if (!el) return;
-  el.innerHTML = kasir.cart.length ? kasir.cart.map((it, i) => `
+  el.innerHTML = kasir.cart.length ? kasir.cart.map((it, i) => it.free ? `
+    <div class="line free">
+      <div class="line-name">${esc(it.name)}<small>${ic('gift')}Gratis member · <s>${rp(it.origPrice)}</s></small></div>
+      <b>Gratis</b>
+    </div>` : `
     <div class="line">
       <div class="line-name">${esc(it.name)}<small>${rp(it.price)}</small></div>
       <div class="qty"><button data-action="qty" data-i="${i}" data-d="-1" aria-label="Kurangi">−</button><span>${it.qty}</span><button data-action="qty" data-i="${i}" data-d="1" aria-label="Tambah">+</button></div>
@@ -598,6 +627,7 @@ function renderCart() {
     if (kasir.cart.length && !btn) head.insertAdjacentHTML('beforeend', `<button class="btn sm ghost" data-action="clear-cart">${ic('trash')}Kosongkan</button>`);
     if (!kasir.cart.length && btn) btn.remove();
   }
+  renderMemberStrip();
   updateTotals();
 }
 
@@ -623,6 +653,12 @@ function checkout() {
   if (!kasir.cart.length) return toast('Keranjang masih kosong.', 'err');
   const { disc, total } = cartTotals();
   if (kasir.payment === 'Tunai' && kasir.cash !== '' && num(kasir.cash) < total) return toast('Uang diterima kurang dari total.', 'err');
+  const reward = kasir.cart.some((i) => i.free);
+  const member = db.customers.find((x) => x.id === kasir.customerId);
+  if (reward && !(memberCard(member) || {}).ready) {
+    unclaimReward(); renderCart();
+    return toast('Stempel member belum cukup untuk potong gratis.', 'err');
+  }
   const t = {
     id: uid(), type: 'in', category: 'Layanan', date: new Date().toISOString(),
     amount: total, discount: disc, items: kasir.cart.map((i) => ({ ...i })),
@@ -631,11 +667,14 @@ function checkout() {
     note: kasir.note.trim(),
   };
   if (kasir.bookingId) Object.assign(t, { bookingId: kasir.bookingId, bookingCode: kasir.bookingCode, barber: kasir.barber });
+  if (reward) t.reward = true;
   db.transactions.push(t);
   save();
   Object.assign(kasir, KASIR_RESET);
   renderKasir();
-  toast('Transaksi tersimpan: ' + rp(total));
+  const card = memberCard(member);
+  toast('Transaksi tersimpan: ' + rp(total) + (!card ? '' : reward ? ' · Potong gratis diklaim'
+    : card.ready ? ` · ${member.name} dapat potong gratis berikutnya!` : ` · Stempel ${card.stamps}/${MEMBER_GOAL}`));
   showReceipt(t.id);
   if (t.bookingId && SERVER) setBookingStatus(t.bookingId, 'selesai', true); // booking otomatis jadi "Selesai"
 }
@@ -646,19 +685,25 @@ function showReceipt(id) {
   const c = db.customers.find((x) => x.id === t.customerId);
   const s = db.settings;
   const sub = (t.items || []).reduce((a, i) => a + i.price * i.qty, 0);
+  // stempel per saat transaksi ini (transaksi sebelum jadi member tidak menampilkan kartu)
+  const rcCard = c && c.member && new Date(t.date) >= new Date(c.memberSince || 0) ? memberCard(c, new Date(t.date)) : null;
   openModal(`
     <div class="receipt">
       <img class="rc-logo" src="assets/logo-wordmark-black.png" alt="" onerror="this.remove()">
       <h2>${esc(s.shopName)}</h2>
       ${s.address ? `<p>${esc(s.address)}</p>` : ''}${s.phone ? `<p>${esc(s.phone)}</p>` : ''}
       <hr><p>${fmtDT(t.date)}<br>No: ${t.id.toUpperCase()}${c ? '<br>Customer: ' + esc(c.name) : ''}${t.barber ? '<br>Barber: ' + esc(t.barber) : ''}${t.bookingCode ? '<br>Booking: ' + esc(t.bookingCode) : ''}</p><hr>
-      ${(t.items || []).map((i) => `<div class="rl"><span>${esc(i.name)}<br><small>${i.qty} × ${rp(i.price)}</small></span><span>${rp(i.qty * i.price)}</span></div>`).join('')}
+      ${(t.items || []).map((i) => i.free
+        ? `<div class="rl"><span>${esc(i.name)}<br><small>Gratis member (${rp(i.origPrice)})</small></span><span>${rp(0)}</span></div>`
+        : `<div class="rl"><span>${esc(i.name)}<br><small>${i.qty} × ${rp(i.price)}</small></span><span>${rp(i.qty * i.price)}</span></div>`).join('')}
       <hr>
       <div class="rl"><span>Subtotal</span><span>${rp(sub)}</span></div>
       ${t.discount ? `<div class="rl"><span>Diskon</span><span>-${rp(t.discount)}</span></div>` : ''}
       <div class="rl big"><span>TOTAL</span><span>${rp(t.amount)}</span></div>
       <div class="rl"><span>${esc(t.payment)}</span><span>${t.cash != null ? rp(t.cash) : ''}</span></div>
       ${t.cash != null ? `<div class="rl"><span>Kembalian</span><span>${rp(t.cash - t.amount)}</span></div>` : ''}
+      ${rcCard ? `<hr><div class="rc-member"><b>Kartu Member</b><span class="rc-dots">${'●'.repeat(rcCard.stamps)}${'○'.repeat(MEMBER_GOAL - rcCard.stamps)}</span>
+        <small>${rcCard.stamps}/${MEMBER_GOAL} stempel · ${t.reward ? 'potong gratis sudah diklaim' : rcCard.ready ? 'potong gratis untuk kunjungan berikutnya!' : rcCard.left + ' potong lagi gratis 1×'}</small></div>` : ''}
       <hr><p class="center">Terima kasih atas kunjungan Anda</p>
     </div>
     <div class="modal-actions"><button class="btn" data-action="close-modal">Tutup</button><button class="btn primary" data-action="print-receipt">${ic('print')}Cetak Struk</button></div>`);
@@ -679,6 +724,16 @@ const bk = {
 };
 
 // nomor HP → format WhatsApp internasional (0812… → 62812…)
+/* tampilan no. HP: 0812-3456-7890 (data asli tidak diubah) */
+function fmtPhone(p) {
+  const raw = String(p || '').trim();
+  let d = raw.replace(/\D/g, '');
+  if (d.startsWith('62')) d = '0' + d.slice(2);
+  else if (d.startsWith('8')) d = '0' + d;
+  if (!/^0\d{8,13}$/.test(d)) return raw;
+  return [d.slice(0, 4), d.slice(4, 8), d.slice(8)].filter(Boolean).join('-');
+}
+
 function waNumber(p) {
   let d = String(p || '').replace(/\D/g, '');
   if (d.startsWith('0')) d = '62' + d.slice(1);
@@ -930,7 +985,7 @@ async function processBookingInKasir(id) {
   const key = String(b.barberName || '').trim().toLowerCase();
   const svc = db.services.find((s) => String(s.name).trim().toLowerCase() === key);
   Object.assign(kasir, KASIR_RESET, {
-    cart: [{ serviceId: svc ? svc.id : null, name: svc ? svc.name : b.barberName, price: num(b.price), qty: 1 }],
+    cart: [{ serviceId: svc ? svc.id : null, name: svc ? svc.name : b.barberName, price: num(b.price), qty: 1, cat: 'Haircut' }],
     customerId: c.id, note: 'Booking ' + b.code, bookingId: b.id, bookingCode: b.code, barber: b.barberName,
   });
   go('kasir');
@@ -1140,6 +1195,34 @@ function txDesc(t) {
   return parts.join(' · ');
 }
 
+/* pemilih tanggal & jam (Arus Kas): Hari ini / Kemarin / tanggal lain + jam */
+const ymdLocal = (d) => toLocalInput(d).slice(0, 10);
+function dtFieldHtml() {
+  const now = new Date(), today = ymdLocal(now);
+  return `<div class="span2 dt-field" id="dt-field">
+    <span class="dt-lbl">Tanggal &amp; jam</span>
+    <div class="dt-row">
+      <div class="dt-days" role="group" aria-label="Pilih tanggal">
+        <button type="button" data-action="dt-day" data-d="0" class="on">Hari ini</button>
+        <button type="button" data-action="dt-day" data-d="-1">Kemarin</button>
+        <button type="button" data-action="dt-pick" class="dt-other">${ic('calendar')}<span>Lainnya</span></button>
+        <input type="date" name="dday" id="dt-date" value="${today}" max="${today}" required tabindex="-1" aria-hidden="true">
+      </div>
+      <label class="dt-time" title="Jam">${lucideSvg('Clock', 'ic')}<input type="time" name="dtime" id="dt-time" value="${toLocalInput(now).slice(11, 16)}" required></label>
+    </div>
+  </div>`;
+}
+function syncDtField() {
+  const inp = $('#dt-date');
+  if (!inp) return;
+  const today = new Date(), v = inp.value;
+  const rel = v === ymdLocal(today) ? '0' : v === ymdLocal(addDays(today, -1)) ? '-1' : '';
+  $$('#dt-field [data-action=dt-day]').forEach((b) => b.classList.toggle('on', b.dataset.d === rel));
+  const other = $('#dt-field .dt-other');
+  other.classList.toggle('on', !rel && !!v);
+  other.querySelector('span').textContent = !rel && v ? fmtDate(v + 'T00:00', { day: 'numeric', month: 'short' }) : 'Lainnya';
+}
+
 function renderArus() {
   const cats = arus.formType === 'out' ? EXPENSE_CATS : INCOME_CATS.filter((c) => c !== 'Layanan');
   const list = arusList(), sm = summarize(list);
@@ -1154,11 +1237,11 @@ function renderArus() {
           <button data-action="arus-form" data-t="in" class="${arus.formType === 'in' ? 'on' : ''}">Pemasukan Lain</button>
         </div>
         <form data-form="tx" class="form">
-          <label>Tanggal &amp; jam<input type="datetime-local" name="date" value="${toLocalInput(new Date())}" required></label>
+          ${dtFieldHtml()}
+          <label>Jumlah (Rp)<input class="money" type="text" inputmode="numeric" autocomplete="off" name="amount" required placeholder="mis. Rp 150.000"></label>
           <label>Kategori<select name="category">${opts(cats)}</select></label>
-          <label>Jumlah (Rp)<input type="number" inputmode="numeric" name="amount" min="1" step="any" required placeholder="mis. 150000"></label>
           <label>Metode<select name="payment">${opts(PAYMENTS)}</select></label>
-          <label class="span2">Keterangan<input name="note" placeholder="${arus.formType === 'out' ? 'mis. Beli pomade 2 lusin' : 'mis. Jual pomade'}"></label>
+          <label>Keterangan<input name="note" placeholder="${arus.formType === 'out' ? 'mis. Beli pomade 2 lusin' : 'mis. Jual pomade'}"></label>
           <button class="btn primary span2">${arus.formType === 'out' ? 'Simpan Pengeluaran' : 'Simpan Pemasukan'}</button>
         </form>
         <p class="muted small">Pemasukan dari potong rambut otomatis tercatat lewat menu <a href="#kasir">Kasir</a>. Kategori <b>Setoran Modal</b> menambah saldo kas tapi tidak dihitung sebagai pendapatan.</p>
@@ -1216,7 +1299,75 @@ function download(content, name, type) {
 /* =========================================================
    CUSTOMER
    ========================================================= */
-const cust = { q: '', sort: 'last' };
+const cust = { q: '', sort: 'last', view: 'all' };
+
+/* ---------- MEMBER: kartu stempel, 10× potong = 1× potong gratis ----------
+   Stempel tidak disimpan terpisah, tapi dihitung dari riwayat transaksi sejak jadi member:
+   1 transaksi berbayar yang berisi haircut = 1 stempel, 1 klaim gratis = memakai 10 stempel.
+   Jadi transaksi yang dihapus/dipulihkan dari backup otomatis ikut terhitung benar. */
+const MEMBER_GOAL = 10;
+
+function isHaircutItem(it) {
+  if (it.cat) return normName(it.cat) === 'haircut';
+  const s = it.serviceId && db.services.find((x) => x.id === it.serviceId);
+  if (s) return normName(s.category) === 'haircut';
+  return /haircut|potong|cukur/i.test(it.name || '');
+}
+
+function memberCard(c, until) {
+  if (!c || !c.member) return null;
+  const since = new Date(c.memberSince || 0);
+  let earned = 0, redeemed = 0;
+  for (const t of db.transactions) {
+    if (t.customerId !== c.id || t.type !== 'in') continue;
+    const d = new Date(t.date);
+    if (d < since || (until && d > until)) continue;
+    if (t.reward) redeemed++;
+    else if ((t.items || []).some((i) => !i.free && isHaircutItem(i))) earned++;
+  }
+  const balance = Math.max(0, earned - redeemed * MEMBER_GOAL);
+  const stamps = Math.min(balance, MEMBER_GOAL);
+  return { earned, redeemed, stamps, ready: balance >= MEMBER_GOAL, left: MEMBER_GOAL - stamps };
+}
+
+// 10 lingkaran stempel; lingkaran terakhir bergambar hadiah
+function stampsHtml(card, cls = '') {
+  return `<div class="stamps ${cls}" role="img" aria-label="${card.stamps} dari ${MEMBER_GOAL} stempel">${Array.from({ length: MEMBER_GOAL }, (_, i) => {
+    const on = i < card.stamps, last = i === MEMBER_GOAL - 1;
+    return `<i class="${on ? 'on' : ''}${last ? ' goal' : ''}">${on || last ? lucideSvg(last ? 'Gift' : 'Scissors') : ''}</i>`;
+  }).join('')}</div>`;
+}
+
+function memberCaption(card) {
+  if (card.ready) return 'Potong gratis siap diklaim';
+  return `${card.left} potong lagi menuju potong gratis`;
+}
+
+// kartu member hitam (detail customer)
+function memberCardHtml(c, card) {
+  return `<div class="mcard${card.ready ? ' ready' : ''}">
+    <div class="mcard-top"><span class="mcard-lbl">${ic('crown')}Member</span><span class="mcard-shop">${esc(db.settings.shopName || 'Barbershop')}</span></div>
+    <div class="mcard-name">${esc(c.name)}</div>
+    <div class="mcard-since">Sejak ${fmtDate(c.memberSince || c.createdAt)}</div>
+    ${stampsHtml(card, 'dark')}
+    <div class="mcard-foot"><b>${card.stamps}<small>/${MEMBER_GOAL}</small></b><span>${memberCaption(card)}${card.redeemed ? ` · ${card.redeemed}× gratis diklaim` : ''}</span></div>
+  </div>`;
+}
+
+function makeMember(c) {
+  c.member = true;
+  if (!c.memberSince) c.memberSince = new Date().toISOString();
+  save();
+}
+
+// item gratis di keranjang -> kembalikan ke harga normal
+function unclaimReward() {
+  for (const it of kasir.cart.filter((i) => i.free)) {
+    const twin = kasir.cart.find((i) => i !== it && !i.free && i.serviceId === it.serviceId && i.name === it.name && i.price === it.origPrice);
+    if (twin) { twin.qty += it.qty; kasir.cart.splice(kasir.cart.indexOf(it), 1); continue; }
+    it.price = it.origPrice; delete it.free; delete it.origPrice;
+  }
+}
 
 function customerStats() {
   const m = {};
@@ -1233,12 +1384,14 @@ function renderCustomers() {
   const st = customerStats(), q = cust.q.trim().toLowerCase();
   const list = db.customers
     .filter((c) => !q || c.name.toLowerCase().includes(q) || (c.phone || '').includes(q) || (c.notes || '').toLowerCase().includes(q))
-    .map((c) => ({ ...c, ...(st[c.id] || { visits: 0, total: 0, last: null }) }));
+    .map((c) => ({ ...c, ...(st[c.id] || { visits: 0, total: 0, last: null }), card: memberCard(c) }))
+    .filter((c) => cust.view === 'all' || (cust.view === 'member' ? c.member : !c.member));
   const sorters = {
     last: (a, b) => new Date(b.last || 0) - new Date(a.last || 0),
     name: (a, b) => a.name.localeCompare(b.name),
     visits: (a, b) => b.visits - a.visits,
     total: (a, b) => b.total - a.total,
+    member: (a, b) => (b.member ? 1 : 0) - (a.member ? 1 : 0) || ((b.card || {}).stamps || 0) - ((a.card || {}).stamps || 0) || a.name.localeCompare(b.name),
   };
   list.sort(sorters[cust.sort]);
   const now = Date.now();
@@ -1246,7 +1399,7 @@ function renderCustomers() {
 
   $('#view-customer').innerHTML = `
     <div class="kpis small">
-      <div class="kpi"><label>Total Customer</label><b>${db.customers.length}</b></div>
+      <div class="kpi"><label>Total Customer</label><b>${db.customers.length}</b><span class="muted">${db.customers.filter((c) => c.member).length} member</span></div>
       <div class="kpi"><label>Customer Baru (30 hari)</label><b>${db.customers.filter((c) => now - new Date(c.createdAt) <= 30 * DAY).length}</b></div>
       <div class="kpi"><label>Pelanggan Kembali (≥2×)</label><b>${Object.values(st).filter((s) => s.visits >= 2).length}</b></div>
       <div class="kpi"><label>Belum Kembali 30+ Hari</label><b class="${lapsed ? 'warn-t' : ''}">${lapsed}</b></div>
@@ -1254,25 +1407,35 @@ function renderCustomers() {
     <div class="card">
       <div class="card-h wrap">
         <h3>Daftar Customer</h3>
+        <div class="seg" role="group" aria-label="Filter member">${[['all', 'Semua', db.customers.length], ['member', 'Member', db.customers.filter((c) => c.member).length], ['non', 'Non-member', db.customers.filter((c) => !c.member).length]].map(([v, l, n]) => `<button data-action="cust-view" data-v="${v}" class="${cust.view === v ? 'on' : ''}" aria-pressed="${cust.view === v}">${l}<small>${n}</small></button>`).join('')}</div>
         <div class="row">
           <label class="search">${ic('search')}<input id="c-q" placeholder="Cari nama / HP / catatan…" value="${esc(cust.q)}" autocomplete="off"></label>
-          <select id="c-sort">${[['last', 'Terakhir datang'], ['name', 'Nama A–Z'], ['visits', 'Paling sering'], ['total', 'Belanja terbanyak']].map(([v, l]) => `<option value="${v}" ${cust.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <select id="c-sort">${[['last', 'Terakhir datang'], ['name', 'Nama A–Z'], ['visits', 'Paling sering'], ['total', 'Belanja terbanyak'], ['member', 'Member dulu']].map(([v, l]) => `<option value="${v}" ${cust.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
           <button class="btn primary" data-action="new-customer">${ic('plus')}Customer</button>
         </div>
       </div>
-      ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nama</th><th>No. HP</th><th class="r">Kunjungan</th><th class="r">Total Belanja</th><th>Terakhir Datang</th><th></th></tr></thead><tbody>
+      ${list.length ? `<div class="tbl-wrap"><table class="tbl cust-tbl"><thead><tr><th>Customer</th><th>Kartu Member</th><th class="r">Kunjungan</th><th class="r">Total Belanja</th><th>Terakhir Datang</th><th></th></tr></thead><tbody>
         ${list.map((c) => {
           const gone = c.last && now - new Date(c.last) > 30 * DAY;
-          const wa = (c.phone || '').replace(/\D/g, '').replace(/^0/, '62');
-          return `<tr>
-            <td><a href="#" class="name" data-action="cust-detail" data-id="${c.id}">${esc(c.name)}</a>${c.notes ? `<br><small class="muted">${esc(c.notes)}</small>` : ''}</td>
-            <td class="nowrap">${c.phone ? `${esc(c.phone)} ${wa ? `<a class="wa" href="https://wa.me/${wa}" target="_blank" rel="noopener" title="Chat WhatsApp">WA</a>` : ''}` : '<span class="muted">—</span>'}</td>
-            <td class="r">${c.visits}</td><td class="r nowrap">${rp(c.total)}</td>
-            <td class="nowrap">${c.last ? fmtDate(c.last) + (gone ? ' <span class="tag warn">30+ hari</span>' : '') : '<span class="muted">Belum pernah</span>'}</td>
-            <td><div class="acts"><button class="btn sm ghost icon" data-action="edit-customer" data-id="${c.id}" title="Ubah" aria-label="Ubah">${ic('edit')}</button><button class="btn sm ghost icon" data-action="del-customer" data-id="${c.id}" title="Hapus" aria-label="Hapus">${ic('trash')}</button></div></td>
+          const wa = waNumber(c.phone);
+          const ini = esc((c.name.trim().charAt(0) || '?').toUpperCase());
+          return `<tr class="${c.member ? 'is-member' : ''}${c.card && c.card.ready ? ' is-ready' : ''}">
+            <td><div class="cu">
+              <span class="cu-av">${ini}${c.member ? `<i>${ic('crown')}</i>` : ''}</span>
+              <div class="cu-tx"><a href="#" class="name" data-action="cust-detail" data-id="${c.id}">${esc(c.name)}</a>
+                <span class="cu-ph">${c.phone ? `<span class="phone">${esc(fmtPhone(c.phone))}</span>${wa ? `<a class="wa" href="https://wa.me/${wa}" target="_blank" rel="noopener" title="Chat WhatsApp" aria-label="Chat WhatsApp">${ic('chat')}</a>` : ''}` : '<span class="muted">Tanpa no. HP</span>'}</span>
+                ${c.notes ? `<small class="muted cu-note">${esc(c.notes)}</small>` : ''}</div>
+            </div></td>
+            <td class="cu-mem">${c.card
+              ? `<div class="mprog">${stampsHtml(c.card, 'micro')}<b>${c.card.stamps}<small>/${MEMBER_GOAL}</small></b></div>
+                 <small class="mcap">${c.card.ready ? `${ic('gift')}Potong gratis siap` : `${c.card.left} lagi menuju gratis`}${c.card.redeemed ? `<span class="mcap-done">· ${c.card.redeemed}× gratis diklaim</span>` : ''}</small>`
+              : `<div class="mprog ghost">${stampsHtml({ stamps: 0 }, 'micro')}</div><button class="mem-add" data-action="make-member" data-id="${c.id}">Jadikan member<span aria-hidden="true">→</span></button>`}</td>
+            <td class="r cu-num" data-l="Kunjungan">${c.visits}×</td><td class="r nowrap cu-num" data-l="Belanja">${rp(c.total)}</td>
+            <td class="nowrap cu-last" data-l="Terakhir">${c.last ? fmtDate(c.last) + (gone ? ' <span class="tag warn">30+ hari</span>' : '') : '<span class="muted">Belum pernah</span>'}</td>
+            <td class="cu-acts"><div class="acts"><button class="btn sm ghost icon" data-action="edit-customer" data-id="${c.id}" title="Ubah" aria-label="Ubah">${ic('edit')}</button><button class="btn sm ghost icon" data-action="del-customer" data-id="${c.id}" title="Hapus" aria-label="Hapus">${ic('trash')}</button></div></td>
           </tr>`;
         }).join('')}
-      </tbody></table></div>` : `<p class="muted">${db.customers.length ? 'Tidak ada yang cocok dengan pencarian.' : 'Belum ada customer. Tambahkan di sini atau langsung dari Kasir.'}</p>`}
+      </tbody></table></div>` : `<p class="muted">${db.customers.length ? (cust.view === 'member' && !q ? 'Belum ada member. Jadikan customer member dari daftar ini atau dari Kasir.' : 'Tidak ada yang cocok dengan pencarian.') : 'Belum ada customer. Tambahkan di sini atau langsung dari Kasir.'}</p>`}
     </div>`;
 }
 
@@ -1284,6 +1447,8 @@ function customerForm(c = {}, from = '') {
       <label>Nama *<input name="name" required value="${esc(c.name)}" placeholder="Nama customer"></label>
       <label>No. HP / WhatsApp<input name="phone" inputmode="tel" value="${esc(c.phone)}" placeholder="08xxxxxxxxxx"></label>
       <label>Catatan<textarea name="notes" rows="3" placeholder="mis. Suka fade pendek, alergi pomade tertentu">${esc(c.notes)}</textarea></label>
+      <label class="sw-wrap big mem-sw"><input type="checkbox" class="switch" name="member" ${c.member ? 'checked' : ''}>
+        <span>Member<small>Kumpulkan ${MEMBER_GOAL}× potong rambut, dapat 1× potong gratis.</small></span></label>
       <div class="modal-actions"><button type="button" class="btn" data-action="close-modal">Batal</button><button class="btn primary">Simpan</button></div>
     </form>`);
 }
@@ -1296,9 +1461,11 @@ function customerDetail(id) {
   const svc = {};
   txs.forEach((t) => (t.items || []).forEach((i) => (svc[i.name] = (svc[i.name] || 0) + i.qty)));
   const fav = Object.entries(svc).sort((a, b) => b[1] - a[1])[0];
+  const card = memberCard(c);
   openModal(`
     <h3>${esc(c.name)}</h3>
-    <p class="muted">${c.phone ? esc(c.phone) + ' · ' : ''}Terdaftar ${fmtDate(c.createdAt)}</p>
+    <p class="muted">${c.phone ? esc(fmtPhone(c.phone)) + ' · ' : ''}Terdaftar ${fmtDate(c.createdAt)}</p>
+    ${card ? memberCardHtml(c, card) : `<button class="mem-join" data-action="make-member" data-id="${c.id}"><span class="mj-tx"><b>Belum member</b><small>Kumpulkan ${MEMBER_GOAL}× potong, gratis 1×</small></span><span class="mj-cta">Jadikan member</span></button>`}
     ${c.notes ? `<p class="note">${esc(c.notes)}</p>` : ''}
     <div class="sumgrid">
       <div><label>Kunjungan</label><b>${txs.length}</b></div>
@@ -1307,7 +1474,7 @@ function customerDetail(id) {
       <div><label>Favorit</label><b>${fav ? esc(fav[0]) : '—'}</b></div>
     </div>
     <h4>Riwayat Kunjungan</h4>
-    ${txs.length ? `<div class="tbl-wrap"><table class="tbl"><tbody>${txs.map((t) => `<tr><td class="nowrap">${fmtDT(t.date)}</td><td>${esc((t.items || []).map((i) => (i.qty > 1 ? i.qty + '× ' : '') + i.name).join(', ') || t.category)}</td><td class="r nowrap">${rp(t.amount)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Belum ada kunjungan.</p>'}
+    ${txs.length ? `<div class="tbl-wrap"><table class="tbl"><tbody>${txs.map((t) => `<tr><td class="nowrap">${fmtDT(t.date)}</td><td>${esc((t.items || []).map((i) => (i.qty > 1 ? i.qty + '× ' : '') + i.name).join(', ') || t.category)}${t.reward ? ' <span class="tag mem">Gratis member</span>' : ''}</td><td class="r nowrap">${rp(t.amount)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Belum ada kunjungan.</p>'}
     <div class="modal-actions"><button class="btn" data-action="edit-customer" data-id="${c.id}">${ic('edit')}Ubah</button><button class="btn primary" data-action="close-modal">Tutup</button></div>`, true);
 }
 
@@ -1476,6 +1643,7 @@ function seedDemo() {
       if (Math.random() < 0.7) {
         if (db.customers.length < 15 || Math.random() < 0.3) {
           const c = { id: uid(), name: pick(first) + ' ' + pick(last), phone: '08' + rnd(11, 99) + rnd(1000000, 9999999), notes: '', createdAt: when.toISOString() };
+          if (db.customers.length < 15 && Math.random() < 0.5) Object.assign(c, { member: true, memberSince: new Date(+when - 6e4).toISOString() }); // pelanggan awal jadi member
           db.customers.push(c); cid = c.id;
         } else cid = pick(db.customers).id;
       }
@@ -1503,7 +1671,7 @@ const actions = {
     const ex = kasir.cart.find((i) => i.serviceId === s.id);
     // haircut: 1 customer = 1 potong, jadi tidak bertambah jadi 2 kalau diketuk lagi
     if (ex && String(s.category || '').trim().toLowerCase() === 'haircut') return toast(`${s.name} sudah ada di keranjang.`);
-    if (ex) ex.qty++; else kasir.cart.push({ serviceId: s.id, name: s.name, price: num(s.price), qty: 1 });
+    if (ex) ex.qty++; else kasir.cart.push({ serviceId: s.id, name: s.name, price: num(s.price), qty: 1, cat: String(s.category || '').trim() });
     renderCart();
   },
   'custom-item': () => openModal(`
@@ -1527,11 +1695,37 @@ const actions = {
   },
   'cash-quick': (b) => {
     kasir.cash = b.dataset.v;
-    $('#k-cash').value = kasir.cash;
+    $('#k-cash').value = moneyFmt(kasir.cash);
     updateTotals();
   },
-  'pick-cust': (b) => { kasir.customerId = b.dataset.id; kasir.search = ''; renderCustBox(); },
-  'clear-cust': () => { kasir.customerId = ''; kasir.search = ''; renderCustBox(); },
+  'pick-cust': (b) => { kasir.customerId = b.dataset.id; kasir.search = ''; unclaimReward(); renderCustBox(); renderCart(); },
+  'clear-cust': () => { kasir.customerId = ''; kasir.search = ''; unclaimReward(); renderCustBox(); renderCart(); },
+  // member: klaim 1× potong gratis -> 1 haircut di keranjang jadi Rp 0
+  'claim-reward': () => {
+    const c = db.customers.find((x) => x.id === kasir.customerId);
+    if (!(memberCard(c) || {}).ready) return toast('Stempel member belum cukup.', 'err');
+    if (kasir.cart.some((i) => i.free)) return;
+    const it = kasir.cart.find((i) => isHaircutItem(i) && i.price > 0);
+    if (!it) return toast('Pilih layanan haircut dulu, lalu klaim gratisnya.', 'err');
+    let free = it;
+    if (it.qty > 1) { it.qty--; free = { ...it, qty: 1 }; kasir.cart.splice(kasir.cart.indexOf(it) + 1, 0, free); }
+    Object.assign(free, { free: true, origPrice: free.price, price: 0 });
+    renderCart();
+    toast(`Potong gratis diklaim untuk ${c.name}.`);
+  },
+  'unclaim-reward': () => { unclaimReward(); renderCart(); },
+  'dt-day': (b) => { $('#dt-date').value = ymdLocal(addDays(new Date(), +b.dataset.d)); syncDtField(); },
+  'dt-pick': () => { const i = $('#dt-date'); try { i.showPicker(); } catch (e) { i.focus(); i.click(); } },
+  'cust-view': (b) => { cust.view = b.dataset.v; renderCustomers(); },
+  'make-member': async (b) => {
+    const c = db.customers.find((x) => x.id === b.dataset.id);
+    if (!c) return;
+    if (!(await ask({ title: `Jadikan “${c.name}” member?`, message: `Setiap potong rambut dapat 1 stempel. Setelah ${MEMBER_GOAL} stempel, customer bisa klaim 1× potong gratis.`, ok: 'Jadikan member' }))) return;
+    makeMember(c);
+    toast(`${c.name} sekarang member.`);
+    if ($('#modal').classList.contains('open')) customerDetail(c.id);
+    render();
+  },
   'clear-cart': async () => {
     if (!kasir.cart.length) return;
     if (!(await ask({ title: 'Kosongkan keranjang?', message: 'Semua item di transaksi ini akan dihapus.', ok: 'Kosongkan' }))) return;
@@ -1540,7 +1734,7 @@ const actions = {
       return renderKasir();
     }
     Object.assign(kasir, { cart: [], discount: 0, cash: '' });
-    $('#k-disc').value = ''; $('#k-cash').value = '';
+    $('#k-cash').value = '';
     renderCart();
   },
   checkout,
@@ -1700,11 +1894,12 @@ const actions = {
 
 const forms = {
   tx: (f, d) => {
-    const amount = num(d.get('amount'));
+    if (!d.get('dday')) return toast('Pilih tanggal dulu.', 'err');
+    const amount = Number(moneyDigits(d.get('amount')));
     if (amount <= 0) return toast('Jumlah harus lebih dari 0.', 'err');
     db.transactions.push({
       id: uid(), type: arus.formType, category: d.get('category'), amount,
-      date: new Date(d.get('date')).toISOString(), payment: d.get('payment'), note: d.get('note').trim(),
+      date: new Date(`${d.get('dday')}T${d.get('dtime') || '00:00'}`).toISOString(), payment: d.get('payment'), note: d.get('note').trim(),
     });
     save(); toast((arus.formType === 'out' ? 'Pengeluaran' : 'Pemasukan') + ' tersimpan: ' + rp(amount)); renderArus();
   },
@@ -1717,6 +1912,8 @@ const forms = {
     let c;
     if (id) { c = db.customers.find((x) => x.id === id); Object.assign(c, { name, phone, notes: d.get('notes').trim() }); }
     else { c = { id: uid(), name, phone, notes: d.get('notes').trim(), createdAt: new Date().toISOString() }; db.customers.push(c); }
+    // member: stempel dihitung sejak pertama jadi member (tanggal tetap disimpan bila dimatikan lalu dinyalakan lagi)
+    if (d.get('member')) makeMember(c); else c.member = false;
     save(); closeModal(); toast('Customer tersimpan.');
     if (d.get('from') === 'kasir') { kasir.customerId = c.id; kasir.search = ''; }
     render();
@@ -1746,9 +1943,15 @@ document.addEventListener('submit', (e) => {
 
 document.addEventListener('input', (e) => {
   const el = e.target;
+  if (!el.classList || !el.classList.contains('money')) return;
+  const f = moneyFmt(el.value);
+  if (el.value !== f) { el.value = f; el.setSelectionRange(f.length, f.length); }
+});
+document.addEventListener('input', (e) => {
+  const el = e.target;
   switch (el.id) {
     case 'k-disc': kasir.discount = el.value; return updateTotals();
-    case 'k-cash': kasir.cash = el.value; return updateTotals();
+    case 'k-cash': kasir.cash = moneyDigits(el.value); return updateTotals();
     case 'k-note': kasir.note = el.value; return;
     case 'cust-search': kasir.search = el.value; return renderCustResults();
     case 'f-q': arus.q = el.value; return debounce(renderArusKeepFocus);
@@ -1905,6 +2108,7 @@ const CSel = (() => {
 
 document.addEventListener('change', (e) => {
   const el = e.target;
+  if (el.id === 'dt-date') { syncDtField(); return; }
   if (el.id === 'f-range') { arus.range = el.value; renderArus(); }
   else if (el.id === 'f-type') { arus.type = el.value; renderArus(); }
   else if (el.id === 'c-sort') { cust.sort = el.value; renderCustomers(); }

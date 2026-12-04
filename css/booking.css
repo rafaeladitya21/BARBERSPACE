@@ -116,7 +116,7 @@ body.booking-page { background: #f3f3f3; min-height: 100vh; display: flex; flex-
   transition: border-color .2s, background .2s, color .2s, transform .15s; touch-action: manipulation;
 }
 .bk-day span { font-size: .68rem; font-weight: 700; color: var(--gray-2); text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.bk-day.today span { color: var(--ink); }
+.bk-day.is-today span { color: var(--ink); }
 .bk-day b { font-size: 1.25rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .bk-day i { font-style: normal; font-size: .62rem; font-weight: 650; color: var(--gray-2); white-space: nowrap; }
 .bk-day.on { background: var(--ink); border-color: var(--ink); color: #fff; }
@@ -329,4 +329,14 @@ body.booking-page { background: #f3f3f3; min-height: 100vh; display: flex; flex-
   .bc-name { font-size: .86rem; }
   .bk-days { gap: 3px; }
   .bk-day span { font-size: .6rem; }
+}
+
+/* HP: nama barber + centang biru tidak terpisah baris */
+@media (max-width: 600px) {
+  .bc-name { display: block; overflow-wrap: normal; word-break: normal; }
+  .bc-name .bc-verified { width: .95em; height: .95em; margin-left: 3px; }
+  .bk-intro p { font-size: .8rem; }
+}
+@media (max-width: 400px) {
+  .bc-name { font-size: .86rem; letter-spacing: -.01em; }
 }

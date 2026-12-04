@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isi Data Contoh · Barber Spes</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f3f3f3; font-family: system-ui, "Segoe UI", sans-serif; color: #111; }
+  .card { background: #fff; border: 1px solid #e3e3e3; border-radius: 14px; padding: 28px; max-width: 420px; }
+  h1 { font-size: 1.2rem; margin: 0 0 8px; }
+  p { color: #555; line-height: 1.5; margin: 0 0 16px; }
+  button { height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: #111; color: #fff; font: inherit; font-weight: 650; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  a { color: #111; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Isi data contoh <span id="bln">6</span> bulan</h1>
+  <p id="info">Memeriksa data…</p>
+  <button id="go" disabled>Isi data contoh</button>
+</div>
+<script>
+const KEY = 'barberspes_db_v1';
+const BULAN = new URLSearchParams(location.search).get('bulan') === '3' ? 3 : 6;
+document.getElementById('bln').textContent = BULAN;
+const info = document.getElementById('info'), go = document.getElementById('go');
+let cur = null;
+try { cur = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+const n = cur && Array.isArray(cur.transactions) ? cur.transactions.length : 0;
+info.innerHTML = n
+  ? `Browser ini sudah berisi <b>${n} transaksi</b>${cur.settings && cur.settings.demo ? ' (data contoh)' : ''}. Data itu akan <b>diganti</b> dengan data contoh.`
+  : 'Data kasir di browser ini masih kosong.';
+go.disabled = false;
+go.onclick = async () => {
+  go.disabled = true; go.textContent = 'Memuat…';
+  try {
+    const d = await (await fetch('data-contoh-' + BULAN + 'bulan.json', { cache: 'no-store' })).json();
+    if (n) localStorage.setItem(KEY + '_sebelum_demo_' + Date.now(), localStorage.getItem(KEY));
+    localStorage.setItem(KEY, JSON.stringify(d));
+    location.href = '../';
+  } catch (e) {
+    info.textContent = 'Gagal memuat data contoh: ' + e.message;
+    go.disabled = false; go.textContent = 'Coba lagi';
+  }
+};
+</script>
+</body>
+</html>
