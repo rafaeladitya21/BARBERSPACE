@@ -172,12 +172,12 @@ function clean_barbers($in)
 
 function default_db()
 {
-    $desc = 'Contoh — ganti nama, foto & harga di menu Booking';
     return [
         'shop' => ['name' => 'Barber Spes', 'phone' => '', 'note' => '', 'open' => true],
         'barbers' => [
-            ['id' => new_id(), 'name' => 'Barber 1', 'price' => 35000, 'desc' => $desc, 'active' => true, 'photo' => '', 'examples' => []],
-            ['id' => new_id(), 'name' => 'Barber 2', 'price' => 50000, 'desc' => $desc, 'active' => true, 'photo' => '', 'examples' => []],
+            // barber bawaan (fotonya ikut di data/uploads) — bisa diubah di Pengaturan
+            ['id' => 'd6fb1c02ab49', 'name' => 'Haircut By Bintang', 'price' => 50000, 'desc' => '', 'active' => true, 'photo' => 'data/uploads/b1a7d0c3e5f2.jpg', 'examples' => []],
+            ['id' => '66922ad62fa8', 'name' => 'Haircut by Rio', 'price' => 40000, 'desc' => '', 'active' => true, 'photo' => 'data/uploads/e10c4e8a2b6d.jpg', 'examples' => []],
         ],
         'bookings' => [],
         'recent' => [], // [ip, waktu] booking dari jaringan, 1 jam terakhir (batas anti-spam)
