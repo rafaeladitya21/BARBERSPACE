@@ -3,13 +3,32 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+// judul berisi nama customer supaya tetap terbaca di panel notifikasi yang ringkas
+function format(d) {
+  if (d.name) {
+    return { title: `Booking baru: ${d.name}`, body: [d.barber && d.when ? `${d.barber} · ${d.when}` : d.barber || d.when, d.code ? `Kode ${d.code}` : ''].filter(Boolean).join('\n') };
+  }
+  // format lama dari server: judul "Booking baru · KODE", isi "Nama · Barber\nTanggal, jam"
+  const m = /^Booking baru · (.+)$/.exec(d.title || '');
+  if (m && d.body) {
+    const [first, ...rest] = String(d.body).split('\n');
+    const [name, ...barber] = first.split(' · ');
+    return { title: `Booking baru: ${name}`, body: [barber.join(' · '), ...rest, `Kode ${m[1]}`].filter(Boolean).join('\n') };
+  }
+  return { title: d.title || 'Booking baru', body: d.body || '' };
+}
+
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: 'Booking baru', body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Booking baru', {
-    body: d.body || '',
+  const { title, body } = format(d);
+  e.waitUntil(self.registration.showNotification(title, {
+    body,
     tag: d.tag || 'booking',
-    renotify: true,
+    renotify: true,              // bunyi lagi walau tag sama
+    requireInteraction: true,    // tetap tampil sampai diketuk
+    silent: false,
+    vibrate: [300, 120, 300, 120, 300],
     icon: 'assets/icons/icon-192.png',
     badge: 'assets/icons/icon-192.png',
     data: { url: d.url || 'app.html#booking' },

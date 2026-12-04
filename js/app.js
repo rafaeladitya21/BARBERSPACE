@@ -1839,8 +1839,9 @@ const actions = {
   },
   'notif-test': () => {
     SpesNotify.ting();
-    navigator.serviceWorker?.getRegistration().then((r) => r && r.showNotification('Tes notifikasi · Barber Spes', {
-      body: 'Notifikasi booking baru akan tampil seperti ini.', tag: 'tes', icon: 'assets/icons/icon-192.png', data: { url: 'app.html#booking' },
+    navigator.serviceWorker?.getRegistration().then((r) => r && r.showNotification('Booking baru: Contoh Customer', {
+      body: 'Haircut By Bintang · Sab 6 Des, 09.45–10.30\nIni hanya tes notifikasi', tag: 'tes', renotify: true, silent: false,
+      vibrate: [300, 120, 300, 120, 300], icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png', data: { url: 'app.html#booking' },
     }));
   },
   logout: async () => {

@@ -23,9 +23,13 @@ window.SpesNotify = (() => {
   const unlock = () => {
     try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch (e) { /* tanpa suara */ }
   };
-  ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, unlock, { once: false, passive: true }));
+  ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => document.addEventListener(ev, unlock, { passive: true }));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); });
   function ting() {
-    if (!soundOn() || !ctx) return;
+    if (!soundOn()) return;
+    if (!ctx) unlock();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     const t = ctx.currentTime;
     [[880, 0], [1318.5, 0.14]].forEach(([f, d]) => { // dua nada naik
       const o = ctx.createOscillator(), g = ctx.createGain();
@@ -47,15 +51,22 @@ window.SpesNotify = (() => {
 
   /* ---------- notifikasi saat aplikasi terbuka ---------- */
   const dot = (t) => String(t || '').replace(':', '.');
+  const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'], BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const tgl = (ymd) => { const [y, m, d] = String(ymd || '').split('-').map(Number); if (!d) return ''; const dt = new Date(y, m - 1, d); return HARI[dt.getDay()] + ' ' + d + ' ' + BLN[m - 1]; };
   // dipanggil app.js saat ada booking baru: bunyi + notifikasi (jika tab tidak sedang dilihat)
   async function alertNew(list) {
     if (!list || !list.length) return;
     ting();
     if (!('Notification' in window) || Notification.permission !== 'granted') return; // tampil di panel notifikasi HP walau aplikasi sedang dibuka (tag sama dengan push server, jadi tidak dobel)
     const b = list[0];
-    const title = list.length === 1 ? `Booking baru · ${b.code || ''}` : `${list.length} booking baru`;
-    const body = list.length === 1 ? `${b.name || 'Customer'} · ${b.barberName || ''}\n${b.date || ''} ${dot(b.time)}–${dot(b.end)}` : list.map((x) => x.name).join(', ');
-    const opt = { body, tag: list.length === 1 ? `booking-${b.code}` : 'booking', icon: 'assets/icons/icon-192.png', data: { url: 'app.html#booking' } };
+    const title = list.length === 1 ? 'Booking baru: ' + (b.name || 'Customer') : list.length + ' booking baru';
+    const body = list.length === 1
+      ? (b.barberName || '') + ' · ' + tgl(b.date) + ', ' + dot(b.time) + '–' + dot(b.end) + (b.code ? '\nKode ' + b.code : '')
+      : list.map((x) => x.name).join(', ');
+    const opt = {
+      body, tag: list.length === 1 ? 'booking-' + b.code : 'booking', renotify: true, requireInteraction: true, silent: false,
+      vibrate: [300, 120, 300, 120, 300], icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png', data: { url: 'app.html#booking' },
+    };
     try {
       const r = reg || (await navigator.serviceWorker?.getRegistration());
       if (r) await r.showNotification(title, opt); else new Notification(title, opt);

@@ -30,9 +30,11 @@ Deno.serve(async (req) => {
   if (!secret || req.headers.get("x-spes-secret") !== secret) return new Response("Forbidden", { status: 403 });
 
   const b = await req.json().catch(() => ({}));
+  const when = `${b.date ? tanggal(b.date) : ""}, ${dot(b.time)}–${dot(b.end)}`;
   const payload = JSON.stringify({
-    title: `Booking baru · ${b.code ?? ""}`,
-    body: `${b.name ?? "Customer"} · ${b.barber ?? ""}\n${b.date ? tanggal(b.date) : ""}, ${dot(b.time)}–${dot(b.end)}`,
+    name: b.name ?? "Customer", barber: b.barber ?? "", when, code: b.code ?? "",
+    title: `Booking baru: ${b.name ?? "Customer"}`,
+    body: `${b.barber ?? ""} · ${when}\nKode ${b.code ?? ""}`,
     tag: `booking-${b.code ?? Date.now()}`,
     url: "app.html#booking",
   });
