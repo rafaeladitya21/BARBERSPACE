@@ -97,27 +97,7 @@ function lockScroll() {
 }
 
 /* ---------- penyimpanan ---------- */
-// daftar layanan resmi: [kategori, nama, harga, keterangan]
-const SERVICE_MENU = [
-  ['Haircut', 'Haircut By Bintang', 50000, ''],
-  ['Haircut', 'Haircut by Rio', 40000, ''],
-  ['Treatment', 'Shaving', 10000, ''],
-  ['Treatment', 'Creambath', 30000, 'Pijat dengan perawatan rambut intensif'],
-  ['Treatment', 'Ear Candle', 40000, 'Membersihkan telinga dan relaksasi'],
-  ['Treatment', 'Peeling Dandruff', 20000, 'Mengupas dan membersihkan ketombe'],
-  ['Treatment', 'Keratin', 200000, ''],
-  ['Treatment', 'Perming', 300000, ''],
-  ['Treatment', 'Down Perm', 100000, ''],
-  ['Treatment', 'Rootlift', 100000, ''],
-  ['Treatment', 'Cornrows', 300000, ''],
-  ['Treatment', 'Dreadlock Short', 300000, ''],
-  ['Treatment', 'Dreadlock Medium', 350000, ''],
-  ['Treatment', 'Dreadlock Long', 450000, ''],
-  ['Treatment', 'Dreadlock Repair', 150000, ''],
-  ['Treatment', 'Colouring Non Bleach', 80000, ''],
-  ['Treatment', 'Colouring Highlight', 300000, ''],
-  ['Treatment', 'Colouring Full Colour', 300000, ''],
-];
+// SERVICE_MENU (daftar layanan resmi) ada di js/menu.js
 const SERVICE_CATS = ['Haircut', 'Treatment'];
 const menuService = ([category, name, price, desc]) => ({ id: uid(), name, price, desc, category, active: true });
 
@@ -250,6 +230,14 @@ function getRange(period, offset) {
   return { start, end, buckets, label: `${fmtDate(start, { day: 'numeric', month: 'short' })} – ${fmtDate(addDays(end, -1))}` };
 }
 
+/* ---------- login & hak akses (js/auth.js) ---------- */
+let ME = { role: 'admin' }; // diisi saat boot(); default paling terbatas
+const roleInfo = () => SpesAuth.ROLES[ME.role] || SpesAuth.ROLES.admin;
+const canView = (v) => roleInfo().views.includes(v);
+const canTools = () => roleInfo().tools;
+// aksi berbahaya: hanya Super Admin & Developer
+const TOOL_ACTIONS = new Set(['reset-all', 'demo', 'import-json']);
+
 /* ---------- navigasi ---------- */
 let view = 'dashboard';
 const VIEWS = {
@@ -259,7 +247,7 @@ const VIEWS = {
 };
 
 function go(v) {
-  if (!VIEWS[v]) v = 'dashboard';
+  if (!VIEWS[v] || !canView(v)) v = roleInfo().views[0];
   view = v;
   if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
   $$('.nav button, .gear-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
@@ -285,7 +273,7 @@ function renderBanner() {
   const b = $('#banner');
   const lb = db.settings.lastBackup ? new Date(db.settings.lastBackup) : null;
   if (db.settings.demo) {
-    b.innerHTML = `<div class="banner warn"><span>Sedang memakai <b>data contoh</b>. Hapus sebelum mulai mencatat transaksi asli.</span> <button class="btn sm" data-action="reset-all">Hapus data contoh</button></div>`;
+    b.innerHTML = `<div class="banner warn"><span>Sedang memakai <b>data contoh</b>. Hapus sebelum mulai mencatat transaksi asli.</span>${canTools() ? ' <button class="btn sm" data-action="reset-all">Hapus data contoh</button>' : ''}</div>`;
   } else if (db.transactions.length && (!lb || Date.now() - lb > 7 * DAY)) {
     b.innerHTML = `<div class="banner"><span>${lb ? 'Backup terakhir ' + fmtDate(lb) + '.' : 'Data belum pernah di-backup.'} Data hanya tersimpan di browser ini.</span> <button class="btn sm" data-action="export-json">${ic('download')}Backup sekarang</button></div>`;
   } else b.innerHTML = '';
@@ -1551,8 +1539,75 @@ function renderSettings() {
       <p class="muted small">Perubahan tersimpan otomatis. Layanan yang disembunyikan tidak muncul di Kasir, tapi tidak dihapus — bisa ditampilkan lagi kapan saja. Mengubah harga tidak mengubah transaksi yang sudah tercatat.</p>
     </div>
 
+    <div id="set-staff">${staffSection()}</div>
     <div id="set-barbers">${barberSection()}</div>`;
   renderBarberEditors();
+  if (roleInfo().manageUsers && SpesAuth.configured && !staffUI.list && !staffUI.loading) loadStaff();
+}
+
+/* =========================================================
+   PENGGUNA & HAK AKSES (Pengaturan, khusus Super Admin)
+   Daftar email ada di tabel staff (Supabase); database menolak
+   perubahan dari selain Super Admin (RLS di supabase/setup.sql).
+   ========================================================= */
+const staffUI = { list: null, loading: false, error: '' };
+const roleOptions = (sel) => Object.entries(SpesAuth.ROLES).map(([k, r]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(r.label)}</option>`).join('');
+
+function staffSection() {
+  if (!roleInfo().manageUsers) return '';
+  const head = '<div class="card-h"><h3>Pengguna &amp; Hak Akses</h3></div>';
+  const legend = `<ul class="role-legend muted small">
+      <li><b>Super Admin</b>: semua menu + kelola pengguna</li>
+      <li><b>Developer</b>: semua menu + alat teknis (data contoh, backup, reset), tanpa kelola pengguna</li>
+      <li><b>Admin (Kasir)</b>: Kasir, Booking, Customer</li></ul>`;
+  if (!SpesAuth.configured) {
+    return `<div class="card">${head}<p class="muted">Login Google belum diaktifkan, jadi aplikasi berjalan di <b>mode lokal</b> tanpa login (hanya bisa di komputer ini). Isi <code>js/config.js</code> sesuai panduan <b>SETUP-LOGIN.md</b>, lalu tambahkan email Gmail staf di sini.</p>${legend}</div>`;
+  }
+  let body;
+  if (staffUI.error) body = `<p class="muted">Gagal memuat pengguna: ${esc(staffUI.error)}</p><button class="btn sm" data-action="staff-reload">${ic('refresh')}Coba lagi</button>`;
+  else if (!staffUI.list) body = '<p class="muted">Memuat pengguna…</p>';
+  else {
+    body = `<div class="tbl-wrap"><table class="tbl staff-tbl"><thead><tr><th>Email Gmail</th><th>Nama</th><th>Role</th><th></th></tr></thead><tbody>
+      ${staffUI.list.map((u) => {
+        const me = u.email === ME.email;
+        return `<tr><td class="nowrap">${esc(u.email)}${me ? ' <span class="tag">Anda</span>' : ''}</td><td>${esc(u.name || '')}</td>
+          <td><select data-staff-role="${esc(u.email)}" ${me ? 'disabled title="Role akun sendiri tidak bisa diubah"' : ''} aria-label="Role">${roleOptions(u.role)}</select></td>
+          <td><div class="acts">${me ? '' : `<button class="btn sm ghost icon" data-action="staff-del" data-email="${esc(u.email)}" title="Hapus akses" aria-label="Hapus akses">${ic('trash')}</button>`}</div></td></tr>`;
+      }).join('')}
+    </tbody></table></div>`;
+  }
+  return `<div class="card">${head}
+    <p class="muted small">Hanya email di daftar ini yang bisa masuk lewat tombol <b>Masuk dengan Google</b> di halaman login.</p>
+    ${body}
+    <form data-form="staff-add" class="form staff-add">
+      <label>Email Gmail<input name="email" type="email" required placeholder="nama@gmail.com" autocomplete="off"></label>
+      <label>Nama<input name="name" placeholder="(opsional)"></label>
+      <label>Role<select name="role">${roleOptions('admin')}</select></label>
+      <button class="btn primary">${ic('plus')}Tambah</button>
+    </form>
+    ${legend}</div>`;
+}
+function rerenderStaff() { const el = $('#set-staff'); if (el) el.innerHTML = staffSection(); }
+async function loadStaff() {
+  staffUI.loading = true;
+  try { staffUI.list = await SpesAuth.listStaff(); staffUI.error = ''; }
+  catch (e) { staffUI.error = e.message || String(e); }
+  staffUI.loading = false;
+  rerenderStaff();
+}
+
+// profil yang sedang login (pojok kanan atas)
+function renderUserChip() {
+  const el = $('#user-chip');
+  if (!el) return;
+  const r = roleInfo();
+  el.innerHTML = ME.local
+    ? `<span class="uc-txt"><b>Mode lokal</b><small>Login belum aktif</small></span>`
+    : `${ME.avatar ? `<img class="uc-av" src="${esc(ME.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="uc-av">${esc(initials(ME.name))}</span>`}
+       <span class="uc-txt"><b>${esc(ME.name)}</b><small>${esc(r.label)}</small></span>
+       <button class="uc-out" data-action="logout" title="Keluar" aria-label="Keluar">${ic('log-out')}</button>`;
+  el.title = ME.local ? 'Login Google belum diaktifkan (js/config.js)' : ME.email;
+  el.hidden = false;
 }
 
 /* Barber, Foto & Harga (di Pengaturan). Data barber ada di server (XAMPP), jadi butuh koneksi. */
@@ -1663,6 +1718,17 @@ function seedDemo() {
    ========================================================= */
 const actions = {
   'close-modal': closeModal,
+  logout: async () => {
+    if (await ask({ title: 'Keluar dari akun?', message: 'Data kasir tetap tersimpan di browser ini.', ok: 'Keluar' })) SpesAuth.signOut();
+  },
+  'staff-reload': () => { staffUI.error = ''; staffUI.list = null; rerenderStaff(); loadStaff(); },
+  'staff-del': async (b) => {
+    const email = b.dataset.email;
+    if (!roleInfo().manageUsers || email === ME.email) return;
+    if (!(await ask({ title: 'Hapus akses?', message: email + ' tidak akan bisa masuk lagi.', ok: 'Hapus' }))) return;
+    try { await SpesAuth.removeStaff(email); toast('Akses dihapus.'); } catch (e) { toast('Gagal: ' + e.message, 'err'); }
+    loadStaff();
+  },
   period: (b) => { dash.period = b.dataset.p; dash.offset = 0; renderDashboard(); },
   shift: (b) => { const d = +b.dataset.d; dash.offset = d === 0 ? 0 : Math.max(0, dash.offset + d); renderDashboard(); },
 
@@ -1893,6 +1959,15 @@ const actions = {
 };
 
 const forms = {
+  'staff-add': async (f, d) => {
+    if (!roleInfo().manageUsers) return;
+    const email = String(d.get('email') || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast('Email tidak valid.', 'err');
+    if (staffUI.list && staffUI.list.some((u) => u.email === email)) return toast('Email itu sudah terdaftar. Ubah role-nya di tabel.', 'err');
+    try { await SpesAuth.saveStaff(email, d.get('role'), d.get('name')); toast('Pengguna ditambahkan: ' + email); f.reset(); }
+    catch (e) { return toast('Gagal: ' + e.message, 'err'); }
+    loadStaff();
+  },
   tx: (f, d) => {
     if (!d.get('dday')) return toast('Pilih tanggal dulu.', 'err');
     const amount = Number(moneyDigits(d.get('amount')));
@@ -1933,7 +2008,10 @@ document.addEventListener('click', (e) => {
   const nav = e.target.closest('.nav button, .gear-btn');
   if (nav) return go(nav.dataset.view);
   const a = e.target.closest('[data-action]');
-  if (a && actions[a.dataset.action] && !a.disabled) actions[a.dataset.action](a, e);
+  if (a && actions[a.dataset.action] && !a.disabled) {
+    if (TOOL_ACTIONS.has(a.dataset.action) && !canTools()) return toast('Hanya Super Admin atau Developer yang bisa melakukan ini.', 'err');
+    actions[a.dataset.action](a, e);
+  }
 });
 
 document.addEventListener('submit', (e) => {
@@ -2162,14 +2240,43 @@ const renderCustKeepFocus = () => keepFocus('c-q', renderCustomers);
 
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#modal').classList.contains('open')) closeModal(); });
+document.addEventListener('change', async (e) => {
+  const sel = e.target.closest('[data-staff-role]');
+  if (!sel || !roleInfo().manageUsers) return;
+  const u = (staffUI.list || []).find((x) => x.email === sel.dataset.staffRole);
+  if (!u) return;
+  try { await SpesAuth.saveStaff(u.email, sel.value, u.name); toast(`Role ${u.email} → ${SpesAuth.ROLES[sel.value].label}`); }
+  catch (err) { toast('Gagal: ' + err.message, 'err'); }
+  loadStaff();
+});
 window.addEventListener('hashchange', () => go(location.hash.slice(1)));
 window.addEventListener('storage', (e) => { if (e.key === KEY) { db = load(); render(); } }); // sinkron antar-tab
 
 window.addEventListener('resize', syncBannerH);
 window.addEventListener('pagehide', flushBookingSaves);
+/* ---------- mulai: cek login dulu, baru tampilkan aplikasi ---------- */
+async function boot() {
+  const me = await SpesAuth.current();
+  if (me.status !== 'ok') {
+    const p = new URLSearchParams();
+    if (me.status !== 'anon') p.set('auth', me.status);
+    if (me.email) p.set('email', me.email);
+    if (me.message) p.set('msg', me.message);
+    location.replace('index.html' + (p.toString() ? '?' + p : ''));
+    return;
+  }
+  ME = me;
+  $$('.nav button, .gear-btn').forEach((b) => { b.hidden = !canView(b.dataset.view); });
+  renderUserChip();
+  document.body.classList.remove('auth-wait');
+  $('#auth-gate')?.remove();
+  startApp();
+}
+
+function startApp() {
 renderToday();
 setInterval(renderToday, 30000);
-go(location.hash.slice(1) || 'dashboard');
+go(location.hash.slice(1) || roleInfo().views[0]);
 if (SERVER) {
   // cek booking baru tiap 20 detik (badge merah-putih di menu Booking + notifikasi)
   loadBookingState(true);
@@ -2177,3 +2284,5 @@ if (SERVER) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) loadBookingState(false); });
 }
 if (bootMsg) ask({ title: 'Perhatian', message: bootMsg, ok: 'Mengerti', cancel: null });
+}
+boot();

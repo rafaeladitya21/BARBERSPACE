@@ -1057,3 +1057,34 @@ input.money { font-variant-numeric: tabular-nums; font-weight: 650; }
 @media (display-mode: standalone) {
   .topbar { padding-top: max(10px, env(safe-area-inset-top)); }
 }
+
+/* =========================================================
+   Login & hak akses (app.html)
+   ========================================================= */
+/* layar tunggu saat akun diperiksa: aplikasi belum ditampilkan */
+.auth-wait > :not(.auth-gate) { visibility: hidden; }
+.auth-gate { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 10px; background: var(--bg); color: var(--gray-2); }
+.auth-gate img { width: 120px; height: auto; }
+.auth-gate p { margin: 0; font-size: .9rem; }
+body:not(.auth-wait) .auth-gate { display: none; }
+
+/* profil pengguna di topbar */
+.user-chip { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 4px 4px 4px; border-radius: 999px; background: #1c1c1c; }
+.user-chip .uc-av { width: 32px; height: 32px; border-radius: 50%; flex: none; object-fit: cover; display: grid; place-items: center; background: #fff; color: var(--black); font-weight: 750; font-size: .8rem; }
+.user-chip .uc-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; padding-right: 2px; }
+.user-chip .uc-txt:first-child { padding-left: 12px; padding-right: 12px; }
+.user-chip b { font-size: .82rem; font-weight: 650; color: #fff; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-chip small { font-size: .7rem; color: #9a9a9a; white-space: nowrap; }
+.uc-out { width: 32px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: #a9a9a9; cursor: pointer; }
+.uc-out:hover { color: #fff; background: #2b2b2b; }
+.uc-out .ic { width: 17px; height: 17px; }
+@media (max-width: 1060px) { .user-chip .uc-txt:not(:first-child) { display: none; } .user-chip { padding: 2px; } }
+
+/* kelola pengguna (Pengaturan) */
+.staff-tbl select { min-width: 150px; }
+.staff-add { grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1.2fr) auto; align-items: end; margin-top: 16px; }
+.role-legend { margin: 14px 0 0; padding-left: 18px; }
+.role-legend li { margin: 2px 0; }
+@media (max-width: 760px) { .staff-add { grid-template-columns: 1fr; } }
+/* tanggal disembunyikan di layar sedang supaya profil muat di topbar */
+@media (max-width: 1560px) { .top-right:has(.user-chip:not([hidden])) .today { display: none; } }

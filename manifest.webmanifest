@@ -2,7 +2,7 @@
   "name": "Barber Spes — Kasir",
   "short_name": "Barber Spes",
   "description": "Aplikasi kasir, arus kas, customer & booking Barber Spes",
-  "start_url": "./#kasir",
+  "start_url": "./app.html#kasir",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

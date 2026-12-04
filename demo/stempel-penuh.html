@@ -44,8 +44,8 @@ try {
   db.transactions.sort((a, b) => String(a.date).localeCompare(String(b.date)));
   localStorage.setItem(KEY, JSON.stringify(db));
   info.innerHTML = need
-    ? `<b>${c.name}</b> sekarang punya <b>10/10</b> stempel (ditambah ${need} kunjungan haircut). <a href="../#kasir">Buka Kasir untuk klaim →</a>`
-    : `<b>${c.name}</b> sudah 10/10, siap diklaim. <a href="../#kasir">Buka Kasir →</a>`;
+    ? `<b>${c.name}</b> sekarang punya <b>10/10</b> stempel (ditambah ${need} kunjungan haircut). <a href="../app.html#kasir">Buka Kasir untuk klaim →</a>`
+    : `<b>${c.name}</b> sudah 10/10, siap diklaim. <a href="../app.html#kasir">Buka Kasir →</a>`;
 } catch (e) { info.innerHTML = e.message; }
 </script>
 </body>

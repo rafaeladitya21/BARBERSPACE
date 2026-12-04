@@ -38,7 +38,7 @@ go.onclick = async () => {
     const d = await (await fetch('data-contoh-' + BULAN + 'bulan.json', { cache: 'no-store' })).json();
     if (n) localStorage.setItem(KEY + '_sebelum_demo_' + Date.now(), localStorage.getItem(KEY));
     localStorage.setItem(KEY, JSON.stringify(d));
-    location.href = '../';
+    location.href = '../app.html';
   } catch (e) {
     info.textContent = 'Gagal memuat data contoh: ' + e.message;
     go.disabled = false; go.textContent = 'Coba lagi';

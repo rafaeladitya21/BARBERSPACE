@@ -1,0 +1,63 @@
+/* =========================================================
+   Halaman login Barber Spes: foto di kiri, kartu putih di kanan
+   ========================================================= */
+body.login-page { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; background: #fff; }
+
+/* ---------- kiri: foto ---------- */
+.lg-photo { position: relative; overflow: hidden; background: #000; color: #fff; min-height: 100vh; min-height: 100dvh; }
+/* slide foto: bergantian otomatis dengan efek fade + zoom pelan */
+.lg-slides { position: absolute; inset: 0; }
+.lg-bg {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 40%;
+  filter: grayscale(1) contrast(1.05); opacity: 0; transform: scale(1.04);
+  transition: opacity 1.4s ease, transform 7s linear;
+}
+.lg-bg.on { opacity: 1; transform: scale(1.12); }
+.lg-dots { position: absolute; z-index: 2; right: 40px; bottom: 40px; display: flex; gap: 8px; }
+.lg-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .4); cursor: pointer; transition: width .4s var(--ease), background .3s; }
+.lg-dots button.on { width: 26px; background: #fff; }
+@media (prefers-reduced-motion: reduce) { .lg-bg, .lg-bg.on { transform: none; transition: opacity .6s ease; } }
+.lg-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, .1) 35%, rgba(0, 0, 0, .25) 60%, rgba(0, 0, 0, .85) 100%); }
+.lg-logo { position: absolute; z-index: 1; top: 40px; left: 56px; width: 110px; height: auto; }
+.lg-title { position: absolute; z-index: 1; left: 56px; right: 40px; bottom: 96px; }
+.lg-title h1 { margin: 0; font-size: clamp(2.6rem, 5vw, 4.4rem); font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.lg-title p { margin: 6px 0 0; font-size: clamp(2rem, 4.2vw, 3.6rem); font-weight: 800; letter-spacing: -.04em; line-height: 1.05; color: rgba(255, 255, 255, .45); }
+.lg-foot { position: absolute; z-index: 1; left: 56px; bottom: 36px; font-size: .85rem; color: rgba(255, 255, 255, .6); }
+.lg-foot a { color: rgba(255, 255, 255, .85); text-underline-offset: 3px; }
+.lg-foot a:hover { color: #fff; }
+
+/* ---------- kanan: kartu ---------- */
+.lg-side { display: grid; place-items: center; max-width: none; margin: 0; padding: 40px 24px; background: #fff; }
+.lg-card { width: 100%; max-width: 420px; background: #fff; border: 1px solid #e6e6e6; border-radius: 16px; box-shadow: 0 24px 60px -28px rgba(0, 0, 0, .35); overflow: hidden; }
+.lg-card-bar { display: flex; align-items: center; gap: 7px; padding: 12px 16px; border-bottom: 1px solid #eee; background: #fafafa; }
+.lg-card-bar i { width: 11px; height: 11px; border-radius: 50%; background: #d6d6d6; }
+.lg-card-bar i:first-child { background: #111; }
+.lg-card-bar i:nth-child(2) { background: #8a8a8a; }
+.lg-card-bar span { flex: 1; text-align: center; margin-right: 47px; font-size: .85rem; font-weight: 600; color: var(--gray-1); }
+.lg-card-body { padding: 36px 36px 40px; display: grid; gap: 22px; }
+.lg-card-body h2 { margin: 0; font-size: 1.9rem; font-weight: 800; letter-spacing: -.03em; }
+.lg-msg { padding: 12px 14px; border: 1.5px solid var(--ink); border-left-width: 6px; border-radius: 10px; font-size: .88rem; line-height: 1.5; }
+.lg-note { margin: -8px 0 0; color: var(--gray-2); font-size: .82rem; line-height: 1.5; text-align: center; }
+
+/* tombol Google (pedoman "Sign in with Google": putih, logo G berwarna) */
+.g-btn {
+  display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 52px; padding: 0 20px;
+  background: #fff; color: #1f1f1f; border: 1px solid #747775; border-radius: 12px; font: inherit; font-weight: 600; font-size: 1rem; cursor: pointer;
+  transition: background .2s, box-shadow .2s;
+}
+.g-btn svg { width: 22px; height: 22px; flex: none; }
+.g-btn:hover:not(:disabled) { background: #f7f8f8; box-shadow: 0 1px 3px rgba(60, 64, 67, .3); }
+.g-btn:disabled { opacity: .55; cursor: default; }
+
+/* ---------- HP & tablet tegak: foto jadi latar penuh, kartu di atasnya ---------- */
+@media (max-width: 860px) {
+  body.login-page { grid-template-columns: 1fr; }
+  .lg-photo { position: fixed; inset: 0; min-height: 0; }
+  .lg-photo::after { background: linear-gradient(180deg, rgba(0, 0, 0, .6) 0%, rgba(0, 0, 0, .35) 45%, rgba(0, 0, 0, .8) 100%); }
+  .lg-logo { top: calc(24px + env(safe-area-inset-top)); left: 24px; width: 84px; }
+  .lg-title { display: none; }
+  .lg-dots { display: none; }
+  .lg-foot { left: 0; right: 0; bottom: calc(20px + env(safe-area-inset-bottom)); text-align: center; }
+  .lg-side { position: relative; z-index: 2; min-height: 100vh; min-height: 100dvh; background: none; padding: 120px 16px 80px; }
+  .lg-card-body { padding: 28px 22px 32px; }
+}

@@ -11,3 +11,8 @@ Options -Indexes
 
 # manifest aplikasi (layar utama tablet)
 AddType application/manifest+json .webmanifest
+
+# skrip alat bantu tidak perlu dibuka dari browser
+<FilesMatch "\.(bat|ps1)$">
+  Require all denied
+</FilesMatch>

@@ -3,8 +3,15 @@ BARBER SPES - CARA PAKAI (XAMPP)
 
 1. MENJALANKAN
    - Buka XAMPP Control Panel, klik "Start" pada Apache.
-   - Buka browser: http://localhost/barberspes/
+   - Halaman login staf: http://localhost/barberspes/
+   - Aplikasi kasir (staf): http://localhost/barberspes/app.html
+     (atau dari halaman login, tombol "Masuk dengan Google")
    - Form booking customer: http://localhost/barberspes/booking.html
+   - Login Gmail untuk staf (Super Admin / Developer / Kasir):
+     lihat SETUP-LOGIN.md
+
+   - Foto slide di halaman login: taruh foto di folder "assets\foto barber",
+     lalu double-click PERBARUI-FOTO-LOGIN.bat, lalu refresh halaman login.
 
 2. HP CUSTOMER (WIFI YANG SAMA)
    - Link untuk HP ada di menu Booking > Pengaturan Booking (tombol Salin).
@@ -12,8 +19,8 @@ BARBER SPES - CARA PAKAI (XAMPP)
    - Alamat IP bisa berubah jika router dinyalakan ulang; cek lagi di menu itu.
 
 3. MENU BOOKING (ADMIN)
-   - Hanya bisa dibuka di komputer ini lewat http://localhost/barberspes/
-     (demi keamanan data customer). Dari tablet/HP perlu login/PIN dulu.
+   - Hanya bisa dibuka di komputer ini lewat http://localhost/barberspes/app.html
+     (demi keamanan data customer).
 
 4. DATA
    - Data kasir tersimpan di browser: rutin Backup lewat menu Pengaturan.
@@ -23,7 +30,7 @@ BARBER SPES - CARA PAKAI (XAMPP)
        data\backup\          -> salinan harian (30 hari)
    - Jika sebelumnya sudah ada transaksi kasir di alamat lain (misal file
      index.html dibuka langsung): Pengaturan > Backup di sana, lalu
-     Pengaturan > Pulihkan Backup di http://localhost/barberspes/
+     Pengaturan > Pulihkan Backup di http://localhost/barberspes/app.html
 
 5. MEMBER (10x POTONG = GRATIS 1x POTONG)
    - Jadikan member: menu Customer > Ubah > nyalakan "Member", atau di Kasir

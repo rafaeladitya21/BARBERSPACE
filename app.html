@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Barber Spes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Barber Spes — Kasir &amp; Customer</title>
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="auth-wait">
+  <div class="auth-gate" id="auth-gate" role="status"><img src="assets/logo-wordmark-black.png" alt="Barber Spes"><p>Memeriksa akun…</p></div>
+
+  <header class="topbar">
+    <div class="brand has-logo">
+      <img class="brand-logo" src="assets/logo-wordmark.png" alt="Barber Spes" onerror="this.parentNode.classList.remove('has-logo');this.remove()">
+      <span class="logo"><i data-lucide="scissors"></i></span>
+      <span id="shop-name">Barber Spes</span>
+    </div>
+    <nav class="nav" aria-label="Menu utama">
+      <button data-view="dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></button>
+      <button data-view="kasir"><i data-lucide="receipt"></i><span>Kasir</span></button>
+      <button data-view="booking"><i data-lucide="calendar-check"></i><span>Booking</span><b class="nav-badge" id="nav-badge" hidden></b></button>
+      <button data-view="arus"><i data-lucide="arrow-down-up"></i><span>Arus Kas</span></button>
+      <button data-view="customer"><i data-lucide="users"></i><span>Customer</span></button>
+    </nav>
+    <div class="top-right">
+      <div class="today" id="today"></div>
+      <div class="user-chip" id="user-chip" hidden></div>
+      <button class="gear-btn" data-view="settings" title="Pengaturan" aria-label="Pengaturan"><i data-lucide="settings"></i></button>
+    </div>
+  </header>
+
+  <div id="banner"></div>
+
+  <main>
+    <section class="view" id="view-dashboard"></section>
+    <section class="view" id="view-kasir" hidden></section>
+    <section class="view" id="view-booking" hidden></section>
+    <section class="view" id="view-arus" hidden></section>
+    <section class="view" id="view-customer" hidden></section>
+    <section class="view" id="view-settings" hidden></section>
+  </main>
+
+  <div class="modal" id="modal" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <button class="modal-x" data-action="close-modal" aria-label="Tutup">×</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="dialog" id="dialog"></div>
+  <div id="tooltip" class="tooltip"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="import-file" accept=".json,application/json" hidden>
+  <input type="file" id="bf-file" accept="image/*" hidden>
+
+  <script src="js/config.js"></script>
+  <script src="js/vendor/supabase.min.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/vendor/lucide.min.js"></script>
+  <script src="js/menu.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

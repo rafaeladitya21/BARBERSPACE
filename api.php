@@ -2,7 +2,7 @@
 /*
   Barber Spes - API booking untuk XAMPP (PHP)
   ------------------------------------------------------------------
-  Dipakai oleh index.html (kasir/admin) dan booking.html (customer):
+  Dipakai oleh app.html (kasir/admin) dan booking.html (customer):
     api.php?r=public/info           GET    info toko + barber yang tampil
     api.php?r=public/bookings       POST   booking baru dari customer
     api.php?r=admin/state           GET    semua data booking

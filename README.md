@@ -8,7 +8,8 @@ Aplikasi kasir dan form booking online untuk Barber Spes.
 2. Di GitHub klik **Code → Download ZIP**, lalu extract.
 3. Ganti nama folder hasil extract (`BARBERSPACE-main`) menjadi **`barberspes`**, lalu pindahkan ke `C:\xampp\htdocs\`.
 4. Buka di browser:
-   - Aplikasi kasir: http://localhost/barberspes/
+   - Halaman login staf: http://localhost/barberspes/
+   - Aplikasi kasir (staf): http://localhost/barberspes/app.html
    - Form booking customer: http://localhost/barberspes/booking.html
 
 Begitu dibuka, aplikasi langsung berisi:
@@ -17,6 +18,18 @@ Begitu dibuka, aplikasi langsung berisi:
 - Semua layanan Haircut dan Treatment beserta harganya.
 
 Data booking customer tidak ikut di-download. Data itu dibuat baru di setiap laptop.
+
+## Login staf (Gmail)
+
+Ada 3 role: **Super Admin**, **Developer**, dan **Admin (Kasir)**. Staf masuk lewat tombol **Masuk dengan Google** di halaman login. Cara mengaktifkannya ada di [SETUP-LOGIN.md](SETUP-LOGIN.md). Sebelum diaktifkan, aplikasi kasir bisa dibuka tanpa login, tapi hanya di `localhost`.
+
+## Foto slide halaman login
+
+1. Taruh foto (JPG/PNG) di folder `assets\foto barber`. Foto asli dari kamera boleh langsung dimasukkan.
+2. Double-click **`PERBARUI-FOTO-LOGIN.bat`**. Script ini membuat versi kecil tiap foto di `assets\foto-login`, supaya halaman login tetap ringan.
+3. Refresh halaman login. Foto akan berganti otomatis setiap ±5 detik.
+
+Untuk menghapus foto dari slide, hapus file aslinya di `assets\foto barber`, lalu jalankan lagi file .bat tadi.
 
 ## Coba dengan data contoh
 
